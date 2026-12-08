@@ -1,12 +1,12 @@
-
+﻿
 # Clinic Appointment Booking System
-# سامانه رزرو آنلاین نوبت کلینیک
+# ط³ط§ظ…ط§ظ†ظ‡ ط±ط²ط±ظˆ ط¢ظ†ظ„ط§غŒظ† ظ†ظˆط¨طھ ع©ظ„غŒظ†غŒع©
 
 A Persian, RTL clinic appointment booking application built with Django. Patients can browse doctors, explore available appointment slots, select a visit type, and book appointments through a simple multi-step interface.
 
-یک سامانه رزرو آنلاین نوبت کلینیک با رابط کاربری فارسی و راست‌چین، توسعه‌یافته با Django. کاربران می‌توانند پزشکان را مشاهده کنند، زمان‌های خالی را بررسی کنند، نوع ویزیت را انتخاب کنند و نوبت خود را ثبت کنند.
+غŒع© ط³ط§ظ…ط§ظ†ظ‡ ط±ط²ط±ظˆ ط¢ظ†ظ„ط§غŒظ† ظ†ظˆط¨طھ ع©ظ„غŒظ†غŒع© ط¨ط§ ط±ط§ط¨ط· ع©ط§ط±ط¨ط±غŒ ظپط§ط±ط³غŒ ظˆ ط±ط§ط³طھâ€Œع†غŒظ†طŒ طھظˆط³ط¹ظ‡â€ŒغŒط§ظپطھظ‡ ط¨ط§ Django. ع©ط§ط±ط¨ط±ط§ظ† ظ…غŒâ€Œطھظˆط§ظ†ظ†ط¯ ظ¾ط²ط´ع©ط§ظ† ط±ط§ ظ…ط´ط§ظ‡ط¯ظ‡ ع©ظ†ظ†ط¯طŒ ط²ظ…ط§ظ†â€Œظ‡ط§غŒ ط®ط§ظ„غŒ ط±ط§ ط¨ط±ط±ط³غŒ ع©ظ†ظ†ط¯طŒ ظ†ظˆط¹ ظˆغŒط²غŒطھ ط±ط§ ط§ظ†طھط®ط§ط¨ ع©ظ†ظ†ط¯ ظˆ ظ†ظˆط¨طھ ط®ظˆط¯ ط±ط§ ط«ط¨طھ ع©ظ†ظ†ط¯.
 
-## Features | امکانات
+## Features | ط§ظ…ع©ط§ظ†ط§طھ
 
 - Persian RTL user interface
 - Doctor listing and specialty filtering
@@ -22,7 +22,7 @@ A Persian, RTL clinic appointment booking application built with Django. Patient
 - Django admin management for doctors, slots, and appointments
 - Demo data generation command
 
-## Tech Stack | فناوری‌ها
+## Tech Stack | ظپظ†ط§ظˆط±غŒâ€Œظ‡ط§
 
 - Python
 - Django
@@ -31,36 +31,36 @@ A Persian, RTL clinic appointment booking application built with Django. Patient
 - CSS3
 - JavaScript
 
-## Project Structure | ساختار پروژه
+## Project Structure | ط³ط§ط®طھط§ط± ظ¾ط±ظˆعکظ‡
 
 ```text
 clinic-site/
-├── booking/
-│   ├── management/
-│   │   └── commands/
-│   │       └── seed_demo.py
-│   ├── migrations/
-│   ├── static/booking/
-│   ├── templates/booking/
-│   ├── admin.py
-│   ├── models.py
-│   ├── tests.py
-│   └── views.py
-├── config/
-│   ├── settings.py
-│   └── urls.py
-├── .env.example
-├── .gitignore
-├── manage.py
-└── requirements.txt
+â”œâ”€â”€ booking/
+â”‚   â”œâ”€â”€ management/
+â”‚   â”‚   â””â”€â”€ commands/
+â”‚   â”‚       â””â”€â”€ seed_demo.py
+â”‚   â”œâ”€â”€ migrations/
+â”‚   â”œâ”€â”€ static/booking/
+â”‚   â”œâ”€â”€ templates/booking/
+â”‚   â”œâ”€â”€ admin.py
+â”‚   â”œâ”€â”€ models.py
+â”‚   â”œâ”€â”€ tests.py
+â”‚   â””â”€â”€ views.py
+â”œâ”€â”€ config/
+â”‚   â”œâ”€â”€ settings.py
+â”‚   â””â”€â”€ urls.py
+â”œâ”€â”€ .env.example
+â”œâ”€â”€ .gitignore
+â”œâ”€â”€ manage.py
+â””â”€â”€ requirements.txt
 ```
 
-## Installation & Setup | نصب و راه‌اندازی
+## Installation & Setup | ظ†طµط¨ ظˆ ط±ط§ظ‡â€Œط§ظ†ط¯ط§ط²غŒ
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/clinic-site.git
+git clone https://github.com/mehreganfatemeh903-arch/clinic-site.git
 cd clinic-site
 ```
 
@@ -140,7 +140,7 @@ Admin panel:
 
 http://127.0.0.1:8000/admin/
 
-## API Endpoints | مسیرهای API
+## API Endpoints | ظ…ط³غŒط±ظ‡ط§غŒ API
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -167,7 +167,7 @@ Supported visit types:
 
 The booking endpoint requires a valid CSRF token.
 
-## Testing | تست‌ها
+## Testing | طھط³طھâ€Œظ‡ط§
 
 Run the Django test suite:
 
@@ -182,7 +182,7 @@ Booking tests cover:
 - Phone number validation
 - Rejection of past appointment slots
 
-## Security | امنیت
+## Security | ط§ظ…ظ†غŒطھ
 
 - Sensitive environment files must never be committed.
 - Database files and private patient data must remain excluded from version control.
@@ -191,18 +191,19 @@ Booking tests cover:
 - Configure allowed hosts correctly.
 - Use HTTPS and a production-ready database before real-world deployment.
 
-## Project Status | وضعیت پروژه
+## Project Status | ظˆط¶ط¹غŒطھ ظ¾ط±ظˆعکظ‡
 
 This repository is a demonstration and portfolio project. It is not a certified medical system or a production-ready patient record platform.
 
-این پروژه در حال حاضر یک نمونه نرم‌افزاری و پروژه پورتفولیو است و به‌تنهایی یک سامانه پزشکی تأییدشده یا پرونده الکترونیک سلامت محسوب نمی‌شود.
+ط§غŒظ† ظ¾ط±ظˆعکظ‡ ط¯ط± ط­ط§ظ„ ط­ط§ط¶ط± غŒع© ظ†ظ…ظˆظ†ظ‡ ظ†ط±ظ…â€Œط§ظپط²ط§ط±غŒ ظˆ ظ¾ط±ظˆعکظ‡ ظ¾ظˆط±طھظپظˆظ„غŒظˆ ط§ط³طھ ظˆ ط¨ظ‡â€Œطھظ†ظ‡ط§غŒغŒ غŒع© ط³ط§ظ…ط§ظ†ظ‡ ظ¾ط²ط´ع©غŒ طھط£غŒغŒط¯ط´ط¯ظ‡ غŒط§ ظ¾ط±ظˆظ†ط¯ظ‡ ط§ظ„ع©طھط±ظˆظ†غŒع© ط³ظ„ط§ظ…طھ ظ…ط­ط³ظˆط¨ ظ†ظ…غŒâ€Œط´ظˆط¯.
 
-## Language | زبان
+## Language | ط²ط¨ط§ظ†
 
 The current application interface is Persian (RTL).
 
-این README به دو زبان فارسی و انگلیسی نوشته شده است؛ رابط فعلی خود برنامه فارسی است.
+ط§غŒظ† README ط¨ظ‡ ط¯ظˆ ط²ط¨ط§ظ† ظپط§ط±ط³غŒ ظˆ ط§ظ†ع¯ظ„غŒط³غŒ ظ†ظˆط´طھظ‡ ط´ط¯ظ‡ ط§ط³طھط› ط±ط§ط¨ط· ظپط¹ظ„غŒ ط®ظˆط¯ ط¨ط±ظ†ط§ظ…ظ‡ ظپط§ط±ط³غŒ ط§ط³طھ.
 
 ## License
 
 No open-source license has been assigned to this repository. All rights are reserved unless a license is added.
+
