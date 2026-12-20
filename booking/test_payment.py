@@ -1,6 +1,7 @@
 import json
 from datetime import timedelta
 
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -14,6 +15,7 @@ from .models import Appointment, Doctor, Payment, Slot
 )
 class TestPaymentFlow(TestCase):
     def setUp(self):
+        cache.clear()
         doctor = Doctor.objects.create(name="Test Doctor", specialty="General")
         self.slot = Slot.objects.create(
             doctor=doctor,
