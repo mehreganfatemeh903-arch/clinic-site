@@ -14,7 +14,7 @@ class RequestSecurityMiddleware:
 
     def __call__(self, request):
         path = request.path
-        protected = path == "/api/book/" or path.startswith("/appointment/manage/") or (
+        protected = path == "/api/book/" or (
             path.startswith("/payment/mock/") and path.endswith("/result/")
         )
         if protected:
@@ -29,9 +29,9 @@ class RequestSecurityMiddleware:
             if request.method == "POST":
                 address = request.META.get("REMOTE_ADDR", "unknown")
                 digest = hashlib.sha256(address.encode("utf-8", "ignore")).hexdigest()[:24]
-                bucket = "book" if path == "/api/book/" else ("manage" if path.startswith("/appointment/manage/") else "payment")
+                bucket = "book" if path == "/api/book/" else "payment"
                 key = f"rate:{bucket}:{digest}"
-                limit = self.BOOK_LIMIT if bucket == "book" else (10 if bucket == "manage" else self.PAYMENT_LIMIT)
+                limit = self.BOOK_LIMIT if bucket == "book" else self.PAYMENT_LIMIT
                 try:
                     cache.add(key, 0, timeout=self.WINDOW_SECONDS)
                     count = cache.incr(key)
