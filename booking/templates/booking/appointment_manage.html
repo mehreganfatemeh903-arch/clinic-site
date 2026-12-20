@@ -1,7 +1,7 @@
 {% load static %}
 <!doctype html>
 <html lang="fa" dir="rtl" style="--brand-900: {{ brand.primary }}; --sand-500: {{ brand.accent }}; --font-sans: {{ brand.font_family }};">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="{{ brand.primary }}"><title>پیگیری نوبت | {{ brand.name }}</title><link rel="stylesheet" href="{% static 'booking/app.css' %}"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="{{ brand.primary }}"><title>پیگیری نوبت | {{ brand.name }}</title><link rel="stylesheet" href="{% static 'booking/app.css' %}?v=20261220"></head>
 <body>
 <main class="w">
   <section class="card">
@@ -25,7 +25,7 @@
       <h2>تغییر زمان نوبت</h2>
       <form id="move-form" method="post" action="{% url 'appointment_manage_action' appointment.manage_token %}">{% csrf_token %}<input type="hidden" name="action" value="reschedule"><label for="slot-choice">زمان جدید</label><select id="slot-choice" name="slot" required>{% for slot in available_slots %}<option value="{{ slot.id }}">{{ slot.start|date:"Y/m/d H:i" }}</option>{% empty %}<option value="">زمان آزادی وجود ندارد</option>{% endfor %}</select><button class="btn pri" type="submit">ثبت زمان جدید</button></form>
       <p id="message" role="status" aria-live="polite"></p>
-      <script src="{% static 'booking/manage.js' %}" defer></script>
+      <script src="{% static 'booking/manage.js' %}?v=20261220" defer></script>
     {% endif %}
     <a class="btn" href="/">بازگشت به {{ brand.name }}</a>
   </section>
