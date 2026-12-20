@@ -1,16 +1,18 @@
+import csv
 import json
 from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
+from django.contrib.admin.views.decorators import staff_member_required
 
 from .models import Appointment, AuditEvent, Doctor, Payment, Slot, book
 
@@ -279,3 +281,56 @@ def appointment_manage_action(request, token):
             )
             return JsonResponse({"ok": True, "status": "rescheduled"})
     return JsonResponse({"error": "invalid_action"}, status=400)
+
+
+@staff_member_required
+@never_cache
+@require_GET
+def appointment_report_csv(request):
+    """Staff-only operational export; spreadsheet formulas are neutralized."""
+    from datetime import date
+    from .models import Payment
+
+    def parse_day(value):
+        if not value:
+            return None
+        try:
+            return date.fromisoformat(value)
+        except (TypeError, ValueError):
+            return False
+
+    start_day = parse_day(request.GET.get("from"))
+    end_day = parse_day(request.GET.get("to"))
+    if start_day is False or end_day is False or (start_day and end_day and end_day < start_day):
+        return JsonResponse({"error": "invalid_date_range"}, status=400)
+    if start_day and end_day and (end_day - start_day).days > 366:
+        return JsonResponse({"error": "date_range_too_large"}, status=400)
+
+    rows = Appointment.objects.select_related("slot", "slot__doctor").prefetch_related("payments").order_by("slot__start")
+    if start_day:
+        rows = rows.filter(slot__start__date__gte=start_day)
+    if end_day:
+        rows = rows.filter(slot__start__date__lte=end_day)
+
+    def safe_cell(value):
+        value = "" if value is None else str(value)
+        if value.startswith(("=", "+", "-", "@", "\t", "\r")):
+            return "'" + value
+        return value
+
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="clinic-appointments.csv"'
+    response.write("\ufeff")
+    writer = csv.writer(response)
+    writer.writerow(["appointment_id", "patient_name", "phone", "doctor", "specialty", "start", "visit_type", "cancelled", "payment_status", "payment_amount_irr"])
+    for item in rows:
+        payments = list(item.payments.all())
+        payment_status = ",".join(sorted({p.status for p in payments}))
+        payment_amount = sum(p.amount for p in payments if p.status == "paid")
+        writer.writerow([
+            item.id, safe_cell(item.patient_name), safe_cell(item.phone),
+            safe_cell(item.slot.doctor.name), safe_cell(item.slot.doctor.specialty),
+            timezone.localtime(item.slot.start).isoformat(), item.visit_type,
+            item.cancelled, payment_status, payment_amount,
+        ])
+    return response
