@@ -3,16 +3,17 @@ import json
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.db import transaction
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
-from django.contrib.auth.decorators import login_required, permission_required
 
 from .models import Appointment, AuditEvent, Doctor, Payment, Slot, book
 
@@ -22,6 +23,8 @@ DIGITS = str.maketrans(
     "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669",
     "01234567890123456789",
 )
+RECEPTION_GROUP = "Clinic Reception"
+DOCTOR_GROUP = "Clinic Doctor"
 
 
 @ensure_csrf_cookie
@@ -32,12 +35,7 @@ def index(request):
 @require_GET
 def doctors(request):
     rows = Doctor.objects.filter(is_active=True).order_by("id")
-    return JsonResponse({
-        "doctors": [
-            {"id": doctor.id, "name": doctor.name, "specialty": doctor.specialty}
-            for doctor in rows
-        ]
-    })
+    return JsonResponse({"doctors": [{"id": d.id, "name": d.name, "specialty": d.specialty} for d in rows]})
 
 
 @require_GET
@@ -46,27 +44,14 @@ def slots(request):
         doctor_id = int(request.GET.get("doctor", ""))
     except (ValueError, TypeError):
         return JsonResponse({"slots": []})
-
     now = timezone.now()
-    rows = (
-        Slot.objects.filter(
-            doctor_id=doctor_id,
-            doctor__is_active=True,
-            start__gt=now,
-            start__lt=now + timedelta(days=14),
-        )
-        .exclude(appointments__cancelled=False)
-    )
-
+    rows = Slot.objects.filter(
+        doctor_id=doctor_id, doctor__is_active=True, start__gt=now, start__lt=now + timedelta(days=14)
+    ).exclude(appointments__cancelled=False)
     output = []
     for slot in rows:
         local = timezone.localtime(slot.start)
-        output.append({
-            "id": slot.id,
-            "day": f"{local:%Y-%m-%d}",
-            "time": f"{local:%H:%M}",
-        })
-
+        output.append({"id": slot.id, "day": f"{local:%Y-%m-%d}", "time": f"{local:%H:%M}"})
     return JsonResponse({"slots": output})
 
 
@@ -80,64 +65,35 @@ def book_view(request):
         data = json.loads(request.body)
     except (ValueError, TypeError, UnicodeDecodeError):
         return fail("invalid")
-
     if not isinstance(data, dict):
         return fail("invalid")
-
     try:
-        slot_id = int(data["slot"])
-        slot = Slot.objects.select_related("doctor").get(pk=slot_id)
+        slot = Slot.objects.select_related("doctor").get(pk=int(data["slot"]))
     except (ValueError, KeyError, TypeError, Slot.DoesNotExist):
         return fail("invalid")
-
     visit = data.get("visit")
     if visit not in dict(Appointment.VISIT):
         return fail("invalid")
-
     mode = data.get("payment_mode", "full")
     if mode not in {"deposit", "full"}:
         return fail("invalid")
-
-    amount = (
-        settings.PAYMENT_DEPOSIT_AMOUNT
-        if mode == "deposit"
-        else settings.PAYMENT_FULL_AMOUNT
-    )
+    amount = settings.PAYMENT_DEPOSIT_AMOUNT if mode == "deposit" else settings.PAYMENT_FULL_AMOUNT
     if amount <= 0:
-        return JsonResponse(
-            {"error": "payment_not_configured"},
-            status=503,
-        )
-
+        return JsonResponse({"error": "payment_not_configured"}, status=503)
     name = str(data.get("name", "")).strip()
     phone = str(data.get("phone", "")).strip().translate(DIGITS)
-
     if not settings.PAYMENT_TEST_MODE:
-        return JsonResponse(
-            {"error": "payment_gateway_unavailable"},
-            status=503,
-        )
-
+        return JsonResponse({"error": "payment_gateway_unavailable"}, status=503)
     try:
         with transaction.atomic():
             appointment = book(slot, name, phone, visit)
-            payment = Payment.objects.create(
-                appointment=appointment,
-                mode=mode,
-                amount=amount,
-            )
+            payment = Payment.objects.create(appointment=appointment, mode=mode, amount=amount)
+            AuditEvent.objects.create(action="booking_created", appointment=appointment, details={"slot_id": slot.id, "visit_type": visit})
     except ValidationError:
-        taken = Appointment.objects.filter(
-            slot=slot,
-            cancelled=False,
-        ).exists()
+        taken = Appointment.objects.filter(slot=slot, cancelled=False).exists()
         return fail("taken" if taken else "invalid")
-
-    AuditEvent.objects.create(action="booking_created", appointment=appointment, details={"slot_id": slot.id, "visit_type": visit})
-
     return JsonResponse({
-        "ok": True,
-        "id": appointment.id,
+        "ok": True, "id": appointment.id,
         "manage_url": reverse("appointment_manage", args=[appointment.manage_token]),
         "payment_reference": str(payment.reference),
         "checkout_url": reverse("payment_mock", args=[payment.reference]),
@@ -148,98 +104,57 @@ def book_view(request):
 @require_GET
 def payment_mock(request, reference):
     if not settings.PAYMENT_TEST_MODE:
-        return JsonResponse(
-            {"error": "test_gateway_disabled"},
-            status=404,
-        )
-
+        return JsonResponse({"error": "test_gateway_disabled"}, status=404)
     payment = get_object_or_404(
-        Payment.objects.select_related(
-            "appointment",
-            "appointment__slot",
-            "appointment__slot__doctor",
-        ),
+        Payment.objects.select_related("appointment", "appointment__slot", "appointment__slot__doctor"),
         reference=reference,
     )
-
-    if payment.status != "pending":
-        return render(
-            request,
-            "booking/payment_result.html",
-            {"payment": payment, "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token])},
-        )
-
-    return render(
-        request,
-        "booking/payment_mock.html",
-        {"payment": payment, "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token])},
-    )
+    return render(request, "booking/payment_result.html" if payment.status != "pending" else "booking/payment_mock.html", {
+        "payment": payment,
+        "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token]),
+    })
 
 
 @require_POST
 def payment_mock_result(request, reference):
     if not settings.PAYMENT_TEST_MODE:
-        return JsonResponse(
-            {"error": "test_gateway_disabled"},
-            status=404,
-        )
-
+        return JsonResponse({"error": "test_gateway_disabled"}, status=404)
     action = request.POST.get("action")
     if action not in {"success", "fail"}:
-        return JsonResponse(
-            {"error": "invalid_action"},
-            status=400,
-        )
-
+        return JsonResponse({"error": "invalid_action"}, status=400)
     with transaction.atomic():
-        payment = get_object_or_404(
-            Payment.objects.select_for_update().select_related("appointment"),
-            reference=reference,
-        )
-
+        payment = get_object_or_404(Payment.objects.select_for_update().select_related("appointment"), reference=reference)
         if payment.status == "pending":
             appointment = payment.appointment
-
             if action == "success":
                 if appointment.cancelled:
-                    return JsonResponse(
-                        {"error": "appointment_cancelled"},
-                        status=409,
-                    )
-
+                    return JsonResponse({"error": "appointment_cancelled"}, status=409)
                 payment.status = "paid"
                 payment.paid_at = timezone.now()
                 payment.save(update_fields=["status", "paid_at"])
                 AuditEvent.objects.create(action="payment_paid", appointment=appointment, payment=payment)
-
             else:
                 payment.status = "failed"
                 payment.save(update_fields=["status"])
                 AuditEvent.objects.create(action="payment_failed", appointment=appointment, payment=payment)
-
                 appointment.cancelled = True
                 appointment.save(update_fields=["cancelled"])
-
-    return render(
-        request,
-        "booking/payment_result.html",
-        {"payment": payment, "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token])},
-    )
+    return render(request, "booking/payment_result.html", {
+        "payment": payment,
+        "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token]),
+    })
 
 
 @never_cache
 @require_GET
 def appointment_manage(request, token):
-    appointment = get_object_or_404(
-        Appointment.objects.select_related("slot", "slot__doctor"),
-        manage_token=token,
-    )
-    available = Slot.objects.filter(
-        doctor=appointment.slot.doctor,
-        start__gt=timezone.now(),
-    ).exclude(appointments__cancelled=False).order_by("start")[:80]
+    appointment = get_object_or_404(Appointment.objects.select_related("slot", "slot__doctor"), manage_token=token)
+    available = Slot.objects.filter(doctor=appointment.slot.doctor, start__gt=timezone.now()).exclude(
+        appointments__cancelled=False
+    ).order_by("start")[:80]
+    has_paid = appointment.payments.filter(status="paid").exists()
     return render(request, "booking/appointment_manage.html", {
-        "appointment": appointment, "available_slots": available, "has_paid": appointment.payments.filter(status="paid").exists(),
+        "appointment": appointment, "available_slots": available, "has_paid": has_paid,
     })
 
 
@@ -249,8 +164,7 @@ def appointment_manage_action(request, token):
     action = request.POST.get("action")
     with transaction.atomic():
         appointment = get_object_or_404(
-            Appointment.objects.select_for_update().select_related("slot", "slot__doctor"),
-            manage_token=token,
+            Appointment.objects.select_for_update().select_related("slot", "slot__doctor"), manage_token=token
         )
         if appointment.cancelled:
             return JsonResponse({"error": "appointment_already_cancelled"}, status=409)
@@ -263,10 +177,9 @@ def appointment_manage_action(request, token):
             return JsonResponse({"ok": True, "status": "cancelled"})
         if action == "reschedule":
             try:
-                target_id = int(request.POST.get("slot", ""))
                 target = Slot.objects.select_for_update().select_related("doctor").get(
-                    pk=target_id, doctor=appointment.slot.doctor, start__gt=timezone.now(),
-                    doctor__is_active=True,
+                    pk=int(request.POST.get("slot", "")), doctor=appointment.slot.doctor,
+                    start__gt=timezone.now(), doctor__is_active=True,
                 )
             except (ValueError, TypeError, Slot.DoesNotExist):
                 return JsonResponse({"error": "invalid_slot"}, status=400)
@@ -275,12 +188,63 @@ def appointment_manage_action(request, token):
             old_slot_id = appointment.slot_id
             appointment.slot = target
             appointment.save(update_fields=["slot"])
-            AuditEvent.objects.create(
-                action="booking_rescheduled", appointment=appointment, actor_label="patient",
-                details={"old_slot_id": old_slot_id, "new_slot_id": target.id},
-            )
+            AuditEvent.objects.create(action="booking_rescheduled", appointment=appointment, actor_label="patient",
+                details={"old_slot_id": old_slot_id, "new_slot_id": target.id})
             return JsonResponse({"ok": True, "status": "rescheduled"})
     return JsonResponse({"error": "invalid_action"}, status=400)
+
+
+def _staff_role(user):
+    if user.is_superuser:
+        return "admin"
+    if user.groups.filter(name=RECEPTION_GROUP).exists() and user.is_active:
+        return "reception"
+    if user.groups.filter(name=DOCTOR_GROUP).exists() and user.is_active:
+        return "doctor"
+    return None
+
+
+@login_required
+@never_cache
+@require_GET
+def staff_dashboard(request):
+    role = _staff_role(request.user)
+    if role is None:
+        return HttpResponseForbidden("شما مجوز دسترسی به پنل کارکنان را ندارید.")
+    qs = Appointment.objects.select_related("slot", "slot__doctor").prefetch_related("payments")
+    if role == "doctor":
+        doctor = Doctor.objects.filter(user=request.user, is_active=True).first()
+        if doctor is None:
+            return HttpResponseForbidden("حساب شما به پروفایل پزشک فعال متصل نشده است.")
+        qs = qs.filter(slot__doctor=doctor)
+    today = timezone.localdate()
+    appointments = qs.filter(slot__start__date__gte=today).order_by("slot__start")[:100]
+    context = {
+        "role": role, "appointments": appointments,
+        "today_count": qs.filter(slot__start__date=today, cancelled=False).count(),
+        "pending_count": qs.filter(payments__status="pending", cancelled=False).distinct().count(),
+        "can_manage_schedule": role in {"admin", "reception"},
+    }
+    return render(request, "booking/staff_dashboard.html", context)
+
+
+@login_required
+@never_cache
+@require_POST
+def staff_generate_slots(request):
+    role = _staff_role(request.user)
+    if role not in {"admin", "reception"}:
+        return HttpResponseForbidden("شما مجوز تولید نوبت ندارید.")
+    try:
+        days = int(request.POST.get("days", "30"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "invalid_days"}, status=400)
+    if days < 1 or days > 90:
+        return JsonResponse({"error": "days_out_of_range"}, status=400)
+    from io import StringIO
+    output = StringIO()
+    call_command("generate_slots", days=days, stdout=output)
+    return JsonResponse({"ok": True, "message": output.getvalue().strip()})
 
 
 @login_required
@@ -288,10 +252,7 @@ def appointment_manage_action(request, token):
 @never_cache
 @require_GET
 def appointment_report_csv(request):
-    """Staff-only operational export; spreadsheet formulas are neutralized."""
     from datetime import date
-    from .models import Payment
-
     def parse_day(value):
         if not value:
             return None
@@ -299,26 +260,19 @@ def appointment_report_csv(request):
             return date.fromisoformat(value)
         except (TypeError, ValueError):
             return False
-
-    start_day = parse_day(request.GET.get("from"))
-    end_day = parse_day(request.GET.get("to"))
+    start_day, end_day = parse_day(request.GET.get("from")), parse_day(request.GET.get("to"))
     if start_day is False or end_day is False or (start_day and end_day and end_day < start_day):
         return JsonResponse({"error": "invalid_date_range"}, status=400)
     if start_day and end_day and (end_day - start_day).days > 366:
         return JsonResponse({"error": "date_range_too_large"}, status=400)
-
     rows = Appointment.objects.select_related("slot", "slot__doctor").prefetch_related("payments").order_by("slot__start")
     if start_day:
         rows = rows.filter(slot__start__date__gte=start_day)
     if end_day:
         rows = rows.filter(slot__start__date__lte=end_day)
-
     def safe_cell(value):
         value = "" if value is None else str(value)
-        if value.startswith(("=", "+", "-", "@", "\t", "\r")):
-            return "'" + value
-        return value
-
+        return "'" + value if value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = 'attachment; filename="clinic-appointments.csv"'
     response.write("\ufeff")
@@ -326,12 +280,10 @@ def appointment_report_csv(request):
     writer.writerow(["appointment_id", "patient_name", "phone", "doctor", "specialty", "start", "visit_type", "cancelled", "payment_status", "payment_amount_irr"])
     for item in rows:
         payments = list(item.payments.all())
-        payment_status = ",".join(sorted({p.status for p in payments}))
-        payment_amount = sum(p.amount for p in payments if p.status == "paid")
         writer.writerow([
-            item.id, safe_cell(item.patient_name), safe_cell(item.phone),
-            safe_cell(item.slot.doctor.name), safe_cell(item.slot.doctor.specialty),
-            timezone.localtime(item.slot.start).isoformat(), item.visit_type,
-            item.cancelled, payment_status, payment_amount,
+            item.id, safe_cell(item.patient_name), safe_cell(item.phone), safe_cell(item.slot.doctor.name),
+            safe_cell(item.slot.doctor.specialty), timezone.localtime(item.slot.start).isoformat(),
+            item.visit_type, item.cancelled, ",".join(sorted({p.status for p in payments})),
+            sum(p.amount for p in payments if p.status == "paid"),
         ])
     return response

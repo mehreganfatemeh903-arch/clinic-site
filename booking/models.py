@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import IntegrityError, models, transaction
@@ -8,6 +9,7 @@ import uuid
 class Doctor(models.Model):
     name = models.CharField(max_length=100)
     specialty = models.CharField(max_length=100)
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="clinic_doctor_profile")
     is_active = models.BooleanField(default=True)
 
     def __str__(self):
@@ -38,6 +40,9 @@ class Appointment(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["slot"], condition=models.Q(cancelled=False), name="one_active_per_slot")]
 
+    def __str__(self):
+        return f"{self.patient_name} / {self.slot}"
+
 
 def book(slot, patient_name, phone, visit_type):
     if slot.start <= timezone.now() or not slot.doctor.is_active:
@@ -51,8 +56,8 @@ def book(slot, patient_name, phone, visit_type):
         raise ValidationError("This time is already booked.")
     return item
 
-# Local payment ledger. The test gateway never communicates with a bank.
 
+# Local payment ledger. The test gateway never communicates with a bank.
 class Payment(models.Model):
     MODE_CHOICES = [("deposit", "بیعانه"), ("full", "پرداخت کامل")]
     STATUS_CHOICES = [("pending", "در انتظار پرداخت"), ("paid", "پرداخت موفق"), ("failed", "ناموفق")]
@@ -101,9 +106,7 @@ class DoctorTimeOff(models.Model):
 
     class Meta:
         ordering = ["start"]
-        constraints = [
-            models.CheckConstraint(condition=models.Q(end__gt=models.F("start")), name="timeoff_end_after_start"),
-        ]
+        constraints = [models.CheckConstraint(condition=models.Q(end__gt=models.F("start")), name="timeoff_end_after_start")]
 
     def __str__(self):
         return f"{self.doctor}: {self.start} - {self.end}"

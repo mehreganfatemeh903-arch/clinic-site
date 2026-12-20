@@ -1,17 +1,10 @@
 {% load static %}
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مدیریت نوبت</title><link rel="stylesheet" href="{% static 'booking/app.css' %}"></head>
-<body><main class="w" style="max-width:720px;padding-top:6vh"><section class="card">
-<h1>مدیریت نوبت شما</h1>
-<p>نام: {{ appointment.patient_name }}</p><p>پزشک: {{ appointment.slot.doctor.name }}</p>
-<p>زمان: {{ appointment.slot.start|date:"Y/m/d H:i" }}</p>
-{% if appointment.cancelled %}<p>این نوبت لغو شده است.</p>
-{% elif appointment.payments.filter %}<p>برای تغییر نوبت پرداخت‌شده با کلینیک تماس بگیرید.</p>
-{% else %}
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>مدیریت نوبت | آرامان</title><link rel="stylesheet" href="{% static 'booking/app.css' %}"></head>
+<body><main class="w"><section class="card"><span class="eyebrow">پیگیری نوبت</span><h1>مدیریت نوبت شما</h1><p>نام: {{ appointment.patient_name }}</p><p>پزشک: {{ appointment.slot.doctor.name }}</p><p>زمان: {{ appointment.slot.start|date:"Y/m/d H:i" }}</p>
+{% if appointment.cancelled %}<p role="status">این نوبت لغو شده است.</p>
+{% elif has_paid %}<p>پرداخت این نوبت ثبت شده است. برای تغییر یا لغو با کلینیک تماس بگیرید.</p>
+{% else %}<p>از این صفحه فقط برای نوبت پرداخت‌نشده استفاده کنید. نشانی این صفحه محرمانه است.</p>
 <form id="cancel-form" method="post" action="{% url 'appointment_manage_action' appointment.manage_token %}">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="btn pri" type="submit">لغو نوبت</button></form>
-<h2>تغییر زمان نوبت</h2><form id="move-form" method="post" action="{% url 'appointment_manage_action' appointment.manage_token %}">{% csrf_token %}<input type="hidden" name="action" value="reschedule"><select name="slot" required>{% for slot in available_slots %}<option value="{{ slot.id }}">{{ slot.start|date:"Y/m/d H:i" }}</option>{% endfor %}</select><button class="btn pri" type="submit">ثبت زمان جدید</button></form>
-<p id="message" role="status"></p>
-<script>
-for (const id of ["cancel-form","move-form"]) document.getElementById(id).addEventListener("submit", async (e)=>{e.preventDefault();const r=await fetch(e.currentTarget.action,{method:"POST",body:new FormData(e.currentTarget),headers:{"X-Requested-With":"XMLHttpRequest"}});const j=await r.json();document.getElementById("message").textContent=j.ok?"درخواست با موفقیت ثبت شد.":("خطا: "+(j.error||"unknown"));if(j.ok) location.reload();});
-</script>
-{% endif %}
-<a class="btn" href="/">بازگشت</a></section></main></body></html>
+<h2>تغییر زمان نوبت</h2><form id="move-form" method="post" action="{% url 'appointment_manage_action' appointment.manage_token %}">{% csrf_token %}<input type="hidden" name="action" value="reschedule"><select name="slot" required>{% for slot in available_slots %}<option value="{{ slot.id }}">{{ slot.start|date:"Y/m/d H:i" }}</option>{% empty %}<option value="">زمان آزادی وجود ندارد</option>{% endfor %}</select><button class="btn pri" type="submit">ثبت زمان جدید</button></form><p id="message" role="status"></p>
+<script>for(const id of ["cancel-form","move-form"])document.getElementById(id).addEventListener("submit",async e=>{e.preventDefault();const r=await fetch(e.currentTarget.action,{method:"POST",body:new FormData(e.currentTarget),headers:{"X-Requested-With":"XMLHttpRequest"}});const j=await r.json();document.getElementById("message").textContent=j.ok?"درخواست با موفقیت ثبت شد.":("خطا: "+(j.error||"نامشخص"));if(j.ok)location.reload();});</script>
+{% endif %}<a class="btn" href="/">بازگشت به کلینیک</a></section></main></body></html>
