@@ -29,5 +29,5 @@ class PublicExperienceTests(TestCase):
         self.assertIn('data-parallax="svg"', html)
         self.assertIn("booking/motion.css", html)
         self.assertIn("booking/motion.js", html)
-        self.assertIn("booking/design-content.json", html)
+        self.assertIn("/static/booking/design-content.json", html)
         self.assertIn('data-counter-source="doctor-showcase"', html)
