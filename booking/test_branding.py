@@ -13,6 +13,7 @@ class ClinicBrandingTests(TestCase):
             "CLINIC_BRAND_SUBTITLE": "خدمات تخصصی",
             "CLINIC_BRAND_PRIMARY": "#224466",
             "CLINIC_BRAND_ACCENT": "#DDAA77",
+            "CLINIC_BRAND_ACCENT_SECONDARY": "#B45345",
             "CLINIC_BRAND_LOGO": "booking/brand.svg",
             "CLINIC_BRAND_FONT": "Tahoma",
         }
@@ -22,6 +23,7 @@ class ClinicBrandingTests(TestCase):
         self.assertEqual(brand["subtitle"], "خدمات تخصصی")
         self.assertEqual(brand["primary"], "#224466")
         self.assertEqual(brand["accent"], "#DDAA77")
+        self.assertEqual(brand["secondary_accent"], "#B45345")
         self.assertEqual(brand["logo"], "booking/brand.svg")
         self.assertEqual(brand["font_family"], "Tahoma, sans-serif")
 
@@ -29,12 +31,14 @@ class ClinicBrandingTests(TestCase):
         values = {
             "CLINIC_BRAND_PRIMARY": "red; background:url(https://invalid)",
             "CLINIC_BRAND_ACCENT": "var(--secret)",
+            "CLINIC_BRAND_ACCENT_SECONDARY": "#EEEEEE",
             "CLINIC_BRAND_LOGO": "../private.svg",
         }
         with patch.dict(os.environ, values):
             brand = clinic_branding(None)["brand"]
         self.assertEqual(brand["primary"], "#123D43")
         self.assertEqual(brand["accent"], "#D2A66D")
+        self.assertEqual(brand["secondary_accent"], "#B45345")
         self.assertEqual(brand["logo"], "")
 
     def test_public_homepage_renders_brand_and_booking_contract(self):

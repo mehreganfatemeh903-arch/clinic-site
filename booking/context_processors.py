@@ -21,11 +21,14 @@ def clinic_branding(request):
     """Expose validated, contrast-checked, environment-driven white-label identity."""
     primary = os.environ.get("CLINIC_BRAND_PRIMARY", "#123D43").strip()
     accent = os.environ.get("CLINIC_BRAND_ACCENT", "#D2A66D").strip()
+    secondary_accent = os.environ.get("CLINIC_BRAND_ACCENT_SECONDARY", "#B45345").strip()
     logo = os.environ.get("CLINIC_BRAND_LOGO", "").strip().lstrip("/")
     if not _HEX.fullmatch(primary) or _contrast(primary, "#FFFFFF") < 4.5:
         primary = "#123D43"
     if not _HEX.fullmatch(accent) or _contrast(accent, "#263432") < 4.5:
         accent = "#D2A66D"
+    if not _HEX.fullmatch(secondary_accent) or _contrast(secondary_accent, "#FFFFFF") < 4.5:
+        secondary_accent = "#B45345"
     if not _STATIC_LOGO.fullmatch(logo) or ".." in logo.split("/"):
         logo = ""
     font_options = {
@@ -42,6 +45,7 @@ def clinic_branding(request):
             "subtitle": subtitle,
             "primary": primary,
             "accent": accent,
+            "secondary_accent": secondary_accent,
             "logo": logo,
             "font_family": font_family,
         }

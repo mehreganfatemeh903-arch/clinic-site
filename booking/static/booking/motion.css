@@ -1,5 +1,5 @@
 /* Araman motion + bento layer */
-:root{--accent-2:#B45345;--accent-2-soft:#F2DDD7;--motion-fast:180ms;--motion-slow:760ms}
+:root{--accent-2:#B45345;--accent-2-soft:#F2DDD7;--surface-muted:#EFF1EA;--surface-raised:#FFFDF9;--motion-fast:180ms;--motion-slow:760ms}
 html{color-scheme:light}
 .site-header{background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:saturate(130%) blur(12px)}
 .header-inner{gap:clamp(10px,2vw,26px)}

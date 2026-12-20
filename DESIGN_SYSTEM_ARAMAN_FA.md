@@ -61,6 +61,7 @@
 - `CLINIC_BRAND_SUBTITLE`
 - `CLINIC_BRAND_PRIMARY` — رنگ HEX شش‌رقمی؛ باید کنتراست 4.5:1 با متن سفید داشته باشد.
 - `CLINIC_BRAND_ACCENT` — رنگ HEX شش‌رقمی؛ باید کنتراست 4.5:1 با متن تیره داشته باشد.
+- `CLINIC_BRAND_ACCENT_SECONDARY` — رنگ تأکیدی دوم برای CTA و تعاملات؛ باید کنتراست 4.5:1 با متن سفید داشته باشد.
 - `CLINIC_BRAND_FONT` — یکی از `Vazirmatn`, `Tahoma`, `System`.
 - `CLINIC_BRAND_LOGO` — مسیر فایل SVG/PNG/WebP در پوشه static؛ مسیر خارجی و traversal پذیرفته نمی‌شود.
 
