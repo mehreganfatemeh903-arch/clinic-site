@@ -1,6 +1,6 @@
 {% load static %}
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" style="--brand-900: {{ brand.primary }}; --sand-500: {{ brand.accent }};">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,21 +9,21 @@
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="fa_IR">
-  <meta property="og:site_name" content="کلینیک آرامان">
+  <meta property="og:site_name" content="{{ brand.name }}">
   <meta property="og:title" content="کلینیک آرامان | مراقبت با برنامه‌ریزی بهتر">
   <meta property="og:description" content="پزشک موردنظر را پیدا کنید، زمان آزاد را ببینید و نوبت خود را مرحله‌به‌مرحله ثبت کنید.">
-  <title>کلینیک آرامان | رزرو نوبت و خدمات سلامت</title>
+  <title>{{ brand.name }} | رزرو نوبت و خدمات سلامت</title>
   <link rel="stylesheet" href="{% static 'booking/app.css' %}">
 </head>
 <body class="public-site">
   <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="/" aria-label="آرامان، صفحه اصلی">
+      <a class="brand" href="/" aria-label="{{ brand.name }}، صفحه اصلی">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 48 48" fill="none"><path d="M24 5.5c10.2 0 18.5 8.3 18.5 18.5S34.2 42.5 24 42.5 5.5 34.2 5.5 24 13.8 5.5 24 5.5Z" stroke="currentColor" stroke-width="1.5"/><path d="M24 14v20M14 24h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg>
         </span>
-        <span class="brand-copy"><strong>آرامان</strong><small>مرکز خدمات سلامت</small></span>
+        <span class="brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
       </a>
       <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="باز کردن منو" aria-controls="primary-nav" aria-expanded="false"><span></span><span></span></button>
       <nav class="primary-nav" id="primary-nav" aria-label="منوی اصلی">
@@ -142,7 +142,7 @@
 
     <section class="closing-cta"><div class="container closing-inner"><div><span class="eyebrow eyebrow-light">قدم بعدی / ۰۶</span><h2>از همین‌جا شروع کنید.</h2><p>پزشک و زمان مناسب خود را انتخاب کنید؛ ادامه مسیر روشن است.</p></div><a class="button button-accent" href="#book">دریافت نوبت <span aria-hidden="true">↙</span></a></div></section>
   </main>
-  <footer class="site-footer"><div class="container footer-main"><a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M24 5.5c10.2 0 18.5 8.3 18.5 18.5S34.2 42.5 24 42.5 5.5 34.2 5.5 24 13.8 5.5 24 5.5Z" stroke="currentColor" stroke-width="1.5"/><path d="M24 14v20M14 24h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></span><span class="brand-copy"><strong>آرامان</strong><small>مرکز خدمات سلامت</small></span></a><p>اطلاعات و ظرفیت‌های نمایش‌داده‌شده بر اساس داده‌های ثبت‌شده در سامانه است.</p><a class="footer-top" href="#main-content">بازگشت به بالا ↑</a></div><div class="container footer-bottom"><span>© کلینیک آرامان — تمامی حقوق محفوظ است.</span><span>CARE, WITH CLARITY.</span></div></footer>
+  <footer class="site-footer"><div class="container footer-main"><a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true">{% if brand.logo %}<img src="{% static brand.logo %}" alt="">{% else %}<svg viewBox="0 0 48 48" fill="none"><path d="M24 5.5c10.2 0 18.5 8.3 18.5 18.5S34.2 42.5 24 42.5 5.5 34.2 5.5 24 13.8 5.5 24 5.5Z" stroke="currentColor" stroke-width="1.5"/><path d="M24 14v20M14 24h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>{% endif %}</span><span class="brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span></a><p>اطلاعات و ظرفیت‌های نمایش‌داده‌شده بر اساس داده‌های ثبت‌شده در سامانه است.</p><a class="footer-top" href="#main-content">بازگشت به بالا ↑</a></div><div class="container footer-bottom"><span>© {{ brand.name }} — تمامی حقوق محفوظ است.</span><span>CARE, WITH CLARITY.</span></div></footer>
   <script src="{% static 'booking/app.js' %}" defer></script>
 </body>
 </html>
