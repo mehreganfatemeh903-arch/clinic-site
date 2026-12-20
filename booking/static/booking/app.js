@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
 "use strict";
 const $ = (i) => document.getElementById(i);
 const S = {}; let step = 0, filter = "ALL", docs = [], slots = [];
@@ -18,12 +18,47 @@ const loadSlots = () => S.doc ? getJSON("/api/slots/?doctor=" + S.doc).then((r) 
 const pick = (k, v) => { S[k] = v; msg(""); draw(); };
 const pickDoc = (id) => { S.doc = id; delete S.day; delete S.slot; delete S.time; msg(""); loadSlots().then(draw); };
 const days = () => [...new Set(slots.map((s) => s.day))];
+function renderDoctorShowcase() {
+  const host = $("doctor-showcase");
+  if (!host) return;
+  const query = ($("doctor-search")?.value || "").trim().toLocaleLowerCase("fa");
+  const visible = docs.filter((d) => (filter === "ALL" || d.specialty === filter) &&
+    (!query || (d.name + " " + d.specialty).toLocaleLowerCase("fa").includes(query)));
+  host.replaceChildren();
+  if (!visible.length) {
+    const empty = el("p", "\u067e\u0632\u0634\u06a9\u06cc \u0628\u0627 \u0627\u06cc\u0646 \u0645\u0634\u062e\u0635\u0627\u062a \u067e\u06cc\u062f\u0627 \u0646\u0634\u062f.");
+    empty.className = "empty-state"; host.append(empty); return;
+  }
+  visible.forEach((d, i) => {
+    const card = el("article", "", "doctor-card reveal");
+    const avatar = el("div", ICONS[i % ICONS.length], "doctor-avatar");
+    avatar.setAttribute("aria-hidden", "true");
+    const meta = el("div", "", "doctor-meta");
+    meta.append(el("span", "\u067e\u0632\u0634\u06a9"), el("h3", d.name), el("p", d.specialty));
+    const action = opt("\u0645\u0634\u0627\u0647\u062f\u0647 \u0646\u0648\u0628\u062a\u200c\u0647\u0627", false, () => {
+      pickDoc(d.id); step = 1; draw(); $("book").scrollIntoView({behavior:"smooth",block:"start"});
+    }, "doctor-action");
+    card.append(avatar, meta, action); host.append(card);
+  });
+  observeReveals();
+}
+function observeReveals() {
+  if (!("IntersectionObserver" in window)) {
+    document.querySelectorAll(".reveal").forEach((node) => node.classList.add("is-visible"));
+    return;
+  }
+  const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
+    if (entry.isIntersecting) { entry.target.classList.add("is-visible"); observer.unobserve(entry.target); }
+  }), {threshold:0.12});
+  document.querySelectorAll(".reveal:not(.is-visible)").forEach((node) => observer.observe(node));
+}
 function draw() {
   const specs = ["ALL", ...new Set(docs.map((d) => d.specialty))];
-  $("spec").replaceChildren(...specs.map((v) => opt(v === "ALL" ? "\u0647\u0645\u0647" : v, filter === v, () => {
+  $("spec").replaceChildren(...specs.map((v) => opt(v === "ALL" ? "\u0647\u0645\u0647 \u062a\u062e\u0635\u0635\u200c\u0647\u0627" : v, filter === v, () => {
     filter = v; const cur = docById(S.doc);
     if (v !== "ALL" && cur && cur.specialty !== v) { delete S.doc; delete S.day; delete S.slot; delete S.time; }
     step = 0; draw(); })));
+  renderDoctorShowcase();
   $("bar").replaceChildren(...[0, 1, 2, 3].map((i) => el("span", "", i <= step ? "done" : "")));
   const st = $("stage"); st.replaceChildren(el("h3", TITLES[step]));
   if (step === 0) {
@@ -94,5 +129,14 @@ $("fast").onclick = () => {
     loadSlots().then(() => { step = S.type ? 3 : 1; draw(); $("book").scrollIntoView(); });
   });
 };
-getJSON("/api/doctors/").then((r) => { docs = r.doctors; draw(); });
+getJSON("/api/doctors/").then((r) => { docs = r.doctors; draw(); renderDoctorShowcase(); }).catch(() => { msg("\u062f\u0631\u06cc\u0627\u0641\u062a \u0641\u0647\u0631\u0633\u062a \u067e\u0632\u0634\u06a9\u0627\u0646 \u0645\u0648\u0641\u0642 \u0646\u0634\u062f."); });
+$("doctor-search")?.addEventListener("input", renderDoctorShowcase);
+$("mobile-menu-toggle")?.addEventListener("click", () => {
+  const nav = $("primary-nav"); const open = nav.classList.toggle("is-open");
+  $("mobile-menu-toggle").setAttribute("aria-expanded", String(open));
+});
+document.querySelectorAll('a[href^="#"]').forEach((link) => link.addEventListener("click", () => {
+  $("primary-nav")?.classList.remove("is-open"); $("mobile-menu-toggle")?.setAttribute("aria-expanded","false");
+}));
+observeReveals();
 })();
