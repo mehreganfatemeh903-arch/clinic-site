@@ -4,13 +4,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#123D43">
-  <meta name="description" content="در کلینیک آرامان، پزشک و زمان مناسب خود را پیدا کنید و نوبت حضوری یا مشاوره آنلاین را با فرایندی روشن و قابل پیگیری ثبت کنید.">
+  <meta name="theme-color" content="{{ brand.primary }}">
+  <meta name="description" content="در {{ brand.name }}، پزشک و زمان مناسب خود را پیدا کنید و نوبت حضوری یا مشاوره آنلاین را با فرایندی روشن و قابل پیگیری ثبت کنید.">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="fa_IR">
   <meta property="og:site_name" content="{{ brand.name }}">
-  <meta property="og:title" content="کلینیک آرامان | مراقبت با برنامه‌ریزی بهتر">
+  <meta property="og:title" content="{{ brand.name }} | مراقبت با برنامه‌ریزی بهتر">
   <meta property="og:description" content="پزشک موردنظر را پیدا کنید، زمان آزاد را ببینید و نوبت خود را مرحله‌به‌مرحله ثبت کنید.">
   <title>{{ brand.name }} | رزرو نوبت و خدمات سلامت</title>
   <link rel="stylesheet" href="{% static 'booking/app.css' %}">
@@ -68,10 +68,10 @@
           <div class="visual-side-note">CARE, WITH CLARITY</div>
         </div>
       </div>
-      <div class="hero-footer container"><span>کلینیک آرامان</span><span>مراقبت دقیق، تجربه‌ای انسانی</span><span>۰۱ / ۰۳</span></div>
+      <div class="hero-footer container"><span>{{ brand.name }}</span><span>مراقبت دقیق، تجربه‌ای انسانی</span><span>۰۱ / ۰۳</span></div>
     </section>
 
-    <section class="intro-band" aria-label="ویژگی‌های تجربه آرامان">
+    <section class="intro-band" aria-label="ویژگی‌های تجربه {{ brand.name }}">
       <div class="container intro-grid">
         <div><span class="intro-number">۰۱</span><span><strong>انتخاب آگاهانه</strong><small>آشنایی با پزشکان و تخصص‌ها</small></span></div>
         <div><span class="intro-number">۰۲</span><span><strong>زمان‌بندی شفاف</strong><small>مشاهده ظرفیت‌های ثبت‌شده</small></span></div>
@@ -93,7 +93,7 @@
 
     <section class="section doctors-section" id="doctors">
       <div class="container">
-        <div class="section-heading split-heading reveal"><div><span class="eyebrow">تیم درمان / ۰۲</span><h2>با پزشکان آرامان<br><em>آشنا شوید</em></h2><p>اطلاعات پزشکان از سامانه دریافت می‌شود تا فهرست با داده‌های ثبت‌شده هماهنگ بماند.</p></div><a class="text-link" href="#book">شروع انتخاب پزشک <span>↙</span></a></div>
+        <div class="section-heading split-heading reveal"><div><span class="eyebrow">تیم درمان / ۰۲</span><h2>با پزشکان {{ brand.name }}<br><em>آشنا شوید</em></h2><p>اطلاعات پزشکان از سامانه دریافت می‌شود تا فهرست با داده‌های ثبت‌شده هماهنگ بماند.</p></div><a class="text-link" href="#book">شروع انتخاب پزشک <span>↙</span></a></div>
         <div class="doctor-toolbar"><div class="specialty-filters" id="spec" aria-label="فیلتر تخصص پزشکان"></div><label class="search-field"><span aria-hidden="true">⌕</span><input id="doctor-search" type="search" placeholder="نام پزشک یا تخصص را جست‌وجو کنید" aria-label="جست‌وجوی پزشک یا تخصص"></label></div>
         <div class="doctor-grid" id="doctor-showcase" aria-live="polite"><p class="loading-state">در حال دریافت فهرست پزشکان…</p></div>
       </div>
