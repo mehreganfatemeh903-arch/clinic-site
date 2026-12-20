@@ -1,7 +1,7 @@
 {% load static %}
 <!doctype html>
 <html lang="fa" dir="rtl" style="--brand-900: {{ brand.primary }}; --sand-500: {{ brand.accent }}; --font-sans: {{ brand.font_family }};">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#123D43"><title>پیگیری نوبت | {{ brand.name }}</title><link rel="stylesheet" href="{% static 'booking/app.css' %}"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="{{ brand.primary }}"><title>پیگیری نوبت | {{ brand.name }}</title><link rel="stylesheet" href="{% static 'booking/app.css' %}"></head>
 <body>
 <main class="w">
   <section class="card">
@@ -27,7 +27,7 @@
       <p id="message" role="status" aria-live="polite"></p>
       <script src="{% static 'booking/manage.js' %}" defer></script>
     {% endif %}
-    <a class="btn" href="/">بازگشت به آرامان</a>
+    <a class="btn" href="/">بازگشت به {{ brand.name }}</a>
   </section>
 </main>
 </body></html>
