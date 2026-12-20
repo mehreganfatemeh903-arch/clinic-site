@@ -1,6 +1,7 @@
 import json
 from datetime import timedelta
 
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -14,6 +15,11 @@ from .models import Appointment, Doctor, Payment, Slot
 )
 class TestPaymentFlow(TestCase):
     def setUp(self):
+        cache.clear()
+        # Give each test method an isolated client IP so shared rate-limit
+        # state from other test classes cannot affect payment assertions.
+        test_ip = (sum(ord(ch) for ch in self._testMethodName) % 200) + 1
+        self.client.defaults["REMOTE_ADDR"] = f"198.51.100.{test_ip}"
         doctor = Doctor.objects.create(name="Test Doctor", specialty="General")
         self.slot = Slot.objects.create(
             doctor=doctor,
@@ -61,16 +67,21 @@ class TestPaymentFlow(TestCase):
         )
 
     @override_settings(PAYMENT_TEST_MODE=False)
-    def test_booking_is_rejected_when_gateway_is_disabled(self):
+    def test_booking_succeeds_without_paid_gateway_and_stays_pending(self):
         response = self.client.post(
             "/api/book/",
             json.dumps(self.booking_payload()),
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()["error"], "payment_gateway_unavailable")
-        self.assertEqual(Appointment.objects.count(), 0)
-        self.assertEqual(Payment.objects.count(), 0)
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertIsNone(body["checkout_url"])
+        self.assertFalse(body["payment_test_mode"])
+        self.assertEqual(body["payment_status"], "pending")
+        appointment = Appointment.objects.get(pk=body["id"])
+        payment = Payment.objects.get(appointment=appointment)
+        self.assertEqual(payment.status, "pending")
+        self.assertEqual(body["manage_url"], f"/appointment/manage/{appointment.manage_token}/")
 
     def test_mock_payment_success_is_idempotent(self):
         appointment, payment = self.create_payment()
