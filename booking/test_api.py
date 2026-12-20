@@ -1,11 +1,16 @@
 import json
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from .models import Appointment, Doctor, Slot
 
 
+@override_settings(
+    PAYMENT_TEST_MODE=True,
+    PAYMENT_DEPOSIT_AMOUNT=150000,
+    PAYMENT_FULL_AMOUNT=500000,
+)
 class ApiTests(TestCase):
     def setUp(self):
         call_command("seed_demo", verbosity=0)

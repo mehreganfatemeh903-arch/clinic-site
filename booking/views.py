@@ -1,4 +1,4 @@
-﻿import json
+import json
 from datetime import timedelta
 
 from django.conf import settings
@@ -108,6 +108,12 @@ def book_view(request):
 
     name = str(data.get("name", "")).strip()
     phone = str(data.get("phone", "")).strip().translate(DIGITS)
+
+    if not settings.PAYMENT_TEST_MODE:
+        return JsonResponse(
+            {"error": "payment_gateway_unavailable"},
+            status=503,
+        )
 
     try:
         with transaction.atomic():
