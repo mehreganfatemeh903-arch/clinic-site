@@ -125,9 +125,11 @@ def payment_mock_result(request, reference):
     if action not in {"success", "fail"}:
         return JsonResponse({"error": "invalid_action"}, status=400)
     with transaction.atomic():
-        payment = get_object_or_404(Payment.objects.select_for_update().select_related("appointment"), reference=reference)
+        # Lock both ledger and appointment rows so a concurrent patient cancellation
+        # cannot race a successful payment transition.
+        payment = get_object_or_404(Payment.objects.select_for_update(), reference=reference)
+        appointment = get_object_or_404(Appointment.objects.select_for_update(), pk=payment.appointment_id)
         if payment.status == "pending":
-            appointment = payment.appointment
             if action == "success":
                 if appointment.cancelled:
                     return JsonResponse({"error": "appointment_cancelled"}, status=409)
@@ -143,7 +145,7 @@ def payment_mock_result(request, reference):
                 appointment.save(update_fields=["cancelled"])
     return render(request, "booking/payment_result.html", {
         "payment": payment,
-        "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token]),
+        "manage_url": reverse("appointment_manage", args=[appointment.manage_token]),
     })
 
 
