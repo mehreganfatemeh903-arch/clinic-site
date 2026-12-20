@@ -1,7 +1,8 @@
 import os
 
 from django.conf import settings
-from django.core.management import BaseCommand, CommandError, call_command
+from django.core.management import call_command
+from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
 from booking.models import Doctor, DoctorSchedule
