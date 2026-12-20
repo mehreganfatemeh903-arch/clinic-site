@@ -105,7 +105,11 @@ function submit() {
     .then(({ ok, j }) => {
       if (!ok) { msg(j.error === "taken" ? "\u0627\u06cc\u0646 \u0633\u0627\u0639\u062a \u0647\u0645\u06cc\u0646 \u062d\u0627\u0644\u0627 \u0631\u0632\u0631\u0648 \u0634\u062f\u061b \u0633\u0627\u0639\u062a \u062f\u06cc\u06af\u0631\u06cc \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f." : "\u0627\u0637\u0644\u0627\u0639\u0627\u062a \u0648\u0627\u0631\u062f\u0634\u062f\u0647 \u062f\u0631\u0633\u062a \u0646\u06cc\u0633\u062a.");
         if (j.error === "taken") { delete S.slot; delete S.time; step = 2; return loadSlots().then(draw); } return; }
-      if (!j.checkout_url) { msg("رزرو ثبت شد اما نشانی پرداخت دریافت نشد؛ با کلینیک تماس بگیرید."); return; }
+      if (!j.checkout_url) {
+        msg("نوبت شما ثبت شد. پرداخت آنلاین در این نسخه فعال نیست؛ وضعیت نوبت از صفحه پیگیری قابل مشاهده است.");
+        if (j.manage_url) window.location.assign(j.manage_url);
+        return;
+      }
       window.location.assign(j.checkout_url);
     })
     .catch(() => msg("\u0627\u0631\u062a\u0628\u0627\u0637 \u0628\u0627 \u0633\u0631\u0648\u0631 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062f\u061b \u062f\u0648\u0628\u0627\u0631\u0647 \u062a\u0644\u0627\u0634 \u06a9\u0646\u06cc\u062f."))

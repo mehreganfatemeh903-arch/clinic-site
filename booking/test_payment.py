@@ -67,16 +67,21 @@ class TestPaymentFlow(TestCase):
         )
 
     @override_settings(PAYMENT_TEST_MODE=False)
-    def test_booking_is_rejected_when_gateway_is_disabled(self):
+    def test_booking_succeeds_without_paid_gateway_and_stays_pending(self):
         response = self.client.post(
             "/api/book/",
             json.dumps(self.booking_payload()),
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()["error"], "payment_gateway_unavailable")
-        self.assertEqual(Appointment.objects.count(), 0)
-        self.assertEqual(Payment.objects.count(), 0)
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertIsNone(body["checkout_url"])
+        self.assertFalse(body["payment_test_mode"])
+        self.assertEqual(body["payment_status"], "pending")
+        appointment = Appointment.objects.get(pk=body["id"])
+        payment = Payment.objects.get(appointment=appointment)
+        self.assertEqual(payment.status, "pending")
+        self.assertEqual(body["manage_url"], f"/appointment/manage/{appointment.manage_token}/")
 
     def test_mock_payment_success_is_idempotent(self):
         appointment, payment = self.create_payment()

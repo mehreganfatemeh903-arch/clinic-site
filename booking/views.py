@@ -82,8 +82,6 @@ def book_view(request):
         return JsonResponse({"error": "payment_not_configured"}, status=503)
     name = str(data.get("name", "")).strip()
     phone = str(data.get("phone", "")).strip().translate(DIGITS)
-    if not settings.PAYMENT_TEST_MODE:
-        return JsonResponse({"error": "payment_gateway_unavailable"}, status=503)
     try:
         with transaction.atomic():
             appointment = book(slot, name, phone, visit)
@@ -92,12 +90,16 @@ def book_view(request):
     except ValidationError:
         taken = Appointment.objects.filter(slot=slot, cancelled=False).exists()
         return fail("taken" if taken else "invalid")
+    # Booking remains available without a paid payment provider.
+    # Only local test mode exposes the clearly-labelled mock checkout.
+    checkout_url = reverse("payment_mock", args=[payment.reference]) if settings.PAYMENT_TEST_MODE else None
     return JsonResponse({
         "ok": True, "id": appointment.id,
         "manage_url": reverse("appointment_manage", args=[appointment.manage_token]),
         "payment_reference": str(payment.reference),
-        "checkout_url": reverse("payment_mock", args=[payment.reference]),
+        "checkout_url": checkout_url,
         "payment_test_mode": settings.PAYMENT_TEST_MODE,
+        "payment_status": payment.status,
     })
 
 
