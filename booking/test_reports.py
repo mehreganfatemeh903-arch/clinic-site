@@ -1,7 +1,7 @@
 import csv
 import io
 from datetime import timedelta
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model\nfrom django.contrib.auth.models import Permission\nfrom django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.utils import timezone
 from .models import Appointment, Doctor, Slot
@@ -19,6 +19,8 @@ class AppointmentReportTests(TestCase):
     def test_report_is_staff_only(self):
         self.assertEqual(self.client.get("/admin/reports/appointments.csv").status_code, 302)
         user = get_user_model().objects.create_user(username="staff", password="test-pass", is_staff=True)
+        permission = Permission.objects.get(codename="view_appointment", content_type__app_label="booking")
+        user.user_permissions.add(permission)
         self.client.force_login(user)
         response = self.client.get("/admin/reports/appointments.csv")
         self.assertEqual(response.status_code, 200)
@@ -28,6 +30,8 @@ class AppointmentReportTests(TestCase):
 
     def test_report_rejects_invalid_date_range(self):
         user = get_user_model().objects.create_user(username="staff2", password="test-pass", is_staff=True)
+        permission = Permission.objects.get(codename="view_appointment", content_type__app_label="booking")
+        user.user_permissions.add(permission)
         self.client.force_login(user)
         response = self.client.get("/admin/reports/appointments.csv?from=2026-12-31&to=2026-01-01")
         self.assertEqual(response.status_code, 400)

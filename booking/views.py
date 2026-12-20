@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
-from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import permission_required
 
 from .models import Appointment, AuditEvent, Doctor, Payment, Slot, book
 
@@ -283,7 +283,7 @@ def appointment_manage_action(request, token):
     return JsonResponse({"error": "invalid_action"}, status=400)
 
 
-@staff_member_required
+@permission_required("booking.view_appointment", raise_exception=True)
 @never_cache
 @require_GET
 def appointment_report_csv(request):
