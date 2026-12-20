@@ -1,0 +1,21 @@
+{
+  "version": "1.0.0",
+  "theme": {
+    "default": "light",
+    "storageKey": "araman-theme"
+  },
+  "motion": {
+    "staggerMs": 72,
+    "counterDurationMs": 1050,
+    "magneticStrength": 0.12,
+    "parallaxStrength": 11
+  },
+  "copy": {
+    "heroEyebrow": "مراقبت، با توجه به زمان و نیاز شما",
+    "heroDescription": "پزشک موردنظر را پیدا کنید، زمان‌های آزاد را ببینید و درخواست نوبت خود را با چند انتخاب ساده ثبت کنید."
+  },
+  "tokens": {
+    "accentSecondary": "#B45345",
+    "accentSecondaryDark": "#E18A78"
+  }
+}

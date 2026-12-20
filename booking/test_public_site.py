@@ -18,3 +18,16 @@ class PublicExperienceTests(TestCase):
         self.client.force_login(user)
         response = self.client.get("/staff/")
         self.assertEqual(response.status_code, 403)
+
+
+    def test_motion_theme_and_modular_design_assets_are_present(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('id="theme-toggle"', html)
+        self.assertIn('data-interactive-title', html)
+        self.assertIn('data-parallax="svg"', html)
+        self.assertIn("booking/motion.css", html)
+        self.assertIn("booking/motion.js", html)
+        self.assertIn("booking/design-content.json", html)
+        self.assertIn('data-counter-source="doctor-showcase"', html)
