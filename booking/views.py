@@ -7,11 +7,11 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone\nfrom django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import Appointment, Doctor, Payment, Slot, book
+from .models import Appointment, AuditEvent, Doctor, Payment, Slot, book
 
 
 DIGITS = str.maketrans(
@@ -203,7 +203,7 @@ def payment_mock_result(request, reference):
 
                 payment.status = "paid"
                 payment.paid_at = timezone.now()
-                payment.save(update_fields=["status", "paid_at"])
+                payment.save(update_fields=["status", "paid_at"])\n                AuditEvent.objects.create(action="payment_paid", appointment=appointment, payment=payment)
 
             else:
                 payment.status = "failed"
@@ -217,3 +217,59 @@ def payment_mock_result(request, reference):
         "booking/payment_result.html",
         {"payment": payment},
     )
+
+
+@never_cache
+@require_GET
+def appointment_manage(request, token):
+    appointment = get_object_or_404(
+        Appointment.objects.select_related("slot", "slot__doctor"),
+        manage_token=token,
+    )
+    available = Slot.objects.filter(
+        doctor=appointment.slot.doctor,
+        start__gt=timezone.now(),
+    ).exclude(appointments__cancelled=False).order_by("start")[:80]
+    return render(request, "booking/appointment_manage.html", {
+        "appointment": appointment, "available_slots": available,
+    })
+
+
+@never_cache
+@require_POST
+def appointment_manage_action(request, token):
+    action = request.POST.get("action")
+    with transaction.atomic():
+        appointment = get_object_or_404(
+            Appointment.objects.select_for_update().select_related("slot", "slot__doctor"),
+            manage_token=token,
+        )
+        if appointment.cancelled:
+            return JsonResponse({"error": "appointment_already_cancelled"}, status=409)
+        if appointment.payments.filter(status="paid").exists():
+            return JsonResponse({"error": "contact_clinic_for_paid_appointment"}, status=409)
+        if action == "cancel":
+            appointment.cancelled = True
+            appointment.save(update_fields=["cancelled"])
+            AuditEvent.objects.create(action="booking_cancelled", appointment=appointment, actor_label="patient")
+            return JsonResponse({"ok": True, "status": "cancelled"})
+        if action == "reschedule":
+            try:
+                target_id = int(request.POST.get("slot", ""))
+                target = Slot.objects.select_for_update().select_related("doctor").get(
+                    pk=target_id, doctor=appointment.slot.doctor, start__gt=timezone.now(),
+                    doctor__is_active=True,
+                )
+            except (ValueError, TypeError, Slot.DoesNotExist):
+                return JsonResponse({"error": "invalid_slot"}, status=400)
+            if Appointment.objects.filter(slot=target, cancelled=False).exists():
+                return JsonResponse({"error": "slot_taken"}, status=409)
+            old_slot_id = appointment.slot_id
+            appointment.slot = target
+            appointment.save(update_fields=["slot"])
+            AuditEvent.objects.create(
+                action="booking_rescheduled", appointment=appointment, actor_label="patient",
+                details={"old_slot_id": old_slot_id, "new_slot_id": target.id},
+            )
+            return JsonResponse({"ok": True, "status": "rescheduled"})
+    return JsonResponse({"error": "invalid_action"}, status=400)

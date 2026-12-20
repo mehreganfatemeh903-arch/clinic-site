@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Appointment, Doctor, Slot, Payment
+from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Slot, Payment
 
 admin.site.register([Doctor, Slot])
 
@@ -19,6 +19,35 @@ class PaymentAdmin(admin.ModelAdmin):
     ordering = ["-created_at"]
 
     def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(DoctorSchedule)
+class DoctorScheduleAdmin(admin.ModelAdmin):
+    list_display = ["doctor", "weekday", "start_time", "end_time", "slot_minutes", "is_active"]
+    list_filter = ["doctor", "weekday", "is_active"]
+
+
+@admin.register(DoctorTimeOff)
+class DoctorTimeOffAdmin(admin.ModelAdmin):
+    list_display = ["doctor", "start", "end", "reason"]
+    list_filter = ["doctor"]
+
+
+@admin.register(AuditEvent)
+class AuditEventAdmin(admin.ModelAdmin):
+    list_display = ["action", "appointment", "payment", "actor_label", "created_at"]
+    list_filter = ["action", "created_at"]
+    readonly_fields = ["action", "appointment", "payment", "actor_label", "details", "created_at"]
+    ordering = ["-created_at"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False
 
     def has_delete_permission(self, request, obj=None):

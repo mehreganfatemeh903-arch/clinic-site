@@ -68,3 +68,64 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.reference} - {self.get_status_display()}"
+
+
+class DoctorSchedule(models.Model):
+    """Recurring weekly availability. weekday: Monday=0 ... Sunday=6."""
+    doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name="schedules")
+    weekday = models.PositiveSmallIntegerField()
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    slot_minutes = models.PositiveSmallIntegerField(default=30)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["doctor_id", "weekday", "start_time"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(weekday__gte=0, weekday__lte=6), name="schedule_weekday_range"),
+            models.CheckConstraint(condition=models.Q(end_time__gt=models.F("start_time")), name="schedule_end_after_start"),
+            models.CheckConstraint(condition=models.Q(slot_minutes__gte=5, slot_minutes__lte=240), name="schedule_slot_duration_range"),
+            models.UniqueConstraint(fields=["doctor", "weekday", "start_time"], name="unique_doctor_weekly_schedule"),
+        ]
+
+    def __str__(self):
+        return f"{self.doctor} / {self.weekday} / {self.start_time}"
+
+
+class DoctorTimeOff(models.Model):
+    doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name="time_off")
+    start = models.DateTimeField()
+    end = models.DateTimeField()
+    reason = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["start"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(end__gt=models.F("start")), name="timeoff_end_after_start"),
+        ]
+
+    def __str__(self):
+        return f"{self.doctor}: {self.start} - {self.end}"
+
+
+class AuditEvent(models.Model):
+    ACTIONS = [
+        ("booking_created", "Booking created"),
+        ("booking_cancelled", "Booking cancelled"),
+        ("booking_rescheduled", "Booking rescheduled"),
+        ("payment_paid", "Payment paid"),
+        ("payment_failed", "Payment failed"),
+        ("slot_generated", "Slot generated"),
+    ]
+    action = models.CharField(max_length=32, choices=ACTIONS)
+    appointment = models.ForeignKey(Appointment, null=True, blank=True, on_delete=models.SET_NULL, related_name="audit_events")
+    payment = models.ForeignKey(Payment, null=True, blank=True, on_delete=models.SET_NULL, related_name="audit_events")
+    actor_label = models.CharField(max_length=100, blank=True)
+    details = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.action} @ {self.created_at:%Y-%m-%d %H:%M}"
