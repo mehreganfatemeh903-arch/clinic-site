@@ -33,15 +33,15 @@ class AppointmentReportTests(TestCase):
         return user
 
     def test_report_is_staff_and_permission_protected_and_sanitized(self):
-        self.assertEqual(self.client.get("/admin/reports/appointments.csv").status_code, 302)
+        self.assertEqual(self.client.get("/reports/appointments.csv").status_code, 302)
         staff_without_permission = get_user_model().objects.create_user(
             username="staff-no-permission", password="test-pass", is_staff=True
         )
         self.client.force_login(staff_without_permission)
-        self.assertEqual(self.client.get("/admin/reports/appointments.csv").status_code, 403)
+        self.assertEqual(self.client.get("/reports/appointments.csv").status_code, 403)
 
         self.make_report_user("staff-authorized")
-        response = self.client.get("/admin/reports/appointments.csv")
+        response = self.client.get("/reports/appointments.csv")
         self.assertEqual(response.status_code, 200)
         self.assertIn("text/csv", response["Content-Type"])
         rows = list(csv.reader(io.StringIO(response.content.decode("utf-8-sig"))))
@@ -50,6 +50,6 @@ class AppointmentReportTests(TestCase):
     def test_report_rejects_invalid_date_range(self):
         self.make_report_user("staff-date-filter")
         response = self.client.get(
-            "/admin/reports/appointments.csv?from=2026-12-31&to=2026-01-01"
+            "/reports/appointments.csv?from=2026-12-31&to=2026-01-01"
         )
         self.assertEqual(response.status_code, 400)
