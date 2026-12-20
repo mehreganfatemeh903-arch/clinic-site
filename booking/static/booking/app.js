@@ -4,7 +4,7 @@ const $ = (i) => document.getElementById(i);
 const S = {}; let step = 0, filter = "ALL", docs = [], slots = [];
 const TITLES = ["\u0627\u0646\u062a\u062e\u0627\u0628 \u067e\u0632\u0634\u06a9", "\u0646\u0648\u0639 \u0648\u06cc\u0632\u06cc\u062a", "\u0631\u0648\u0632 \u0648 \u0633\u0627\u0639\u062a", "\u0645\u0634\u062e\u0635\u0627\u062a \u0628\u06cc\u0645\u0627\u0631"];
 const TYPES = [["inperson", "\u062d\u0636\u0648\u0631\u06cc"], ["video", "\u0622\u0646\u0644\u0627\u06cc\u0646 \u062a\u0635\u0648\u06cc\u0631\u06cc"], ["text", "\u0622\u0646\u0644\u0627\u06cc\u0646 \u0645\u062a\u0646\u06cc"]];
-const ICONS = ["\u2764\ufe0f", "\u2728", "\ud83e\ude7a", "\ud83e\udde0", "\ud83e\uddb7"];
+const initials = (name) => String(name || "").trim().slice(0, 1) || "پ";
 const el = (t, x, c) => { const e = document.createElement(t); e.textContent = x || ""; e.className = c || ""; return e; };
 const opt = (x, on, fn, c) => { const b = el("button", x, (c || "") + (on ? " on" : "")); b.type = "button"; b.onclick = fn; return b; };
 const fa = (s) => String(s).replace(/\d/g, (d) => "\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9"[d]);
@@ -31,7 +31,7 @@ function renderDoctorShowcase() {
   }
   visible.forEach((d, i) => {
     const card = el("article", "", "doctor-card reveal");
-    const avatar = el("div", ICONS[i % ICONS.length], "doctor-avatar");
+    const avatar = el("div", initials(d.name), "doctor-avatar");
     avatar.setAttribute("aria-hidden", "true");
     const meta = el("div", "", "doctor-meta");
     meta.append(el("span", "\u067e\u0632\u0634\u06a9"), el("h3", d.name), el("p", d.specialty));
@@ -59,7 +59,7 @@ function draw() {
     if (v !== "ALL" && cur && cur.specialty !== v) { delete S.doc; delete S.day; delete S.slot; delete S.time; }
     step = 0; draw(); })));
   renderDoctorShowcase();
-  $("bar").replaceChildren(...[0, 1, 2, 3].map((i) => el("span", "", i <= step ? "done" : "")));
+  $("bar").replaceChildren(...[0, 1, 2, 3].map((i) => { const part = el("span", "", i <= step ? "done" : ""); part.setAttribute("aria-label", TITLES[i]); part.title = TITLES[i]; return part; }));
   const st = $("stage"); st.replaceChildren(el("h3", TITLES[step]));
   if (step === 0) {
     const g = el("div", "", "grid");
@@ -91,7 +91,7 @@ function draw() {
   }
   const d = docById(S.doc), ty = TYPES.find((t) => t[0] === S.type);
   $("sum").replaceChildren(...[["\u067e\u0632\u0634\u06a9", d && d.name], ["\u0646\u0648\u0639", ty && ty[1]], ["\u0631\u0648\u0632", S.day && dayLabel(S.day)], ["\u0633\u0627\u0639\u062a", S.time && fa(S.time)]]
-    .map(([n, v]) => el("p", n + ": " + (v || "\u2014"))));
+    .map(([n, v]) => { const line = el("p"); line.append(el("span", n), el("strong", v || "\u2014")); return line; }));
   $("back").disabled = step === 0; $("next").textContent = step === 3 ? "\u062b\u0628\u062a \u0646\u0648\u0628\u062a" : "\u0627\u062f\u0627\u0645\u0647";
 }
 function submit() {
