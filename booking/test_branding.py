@@ -14,6 +14,7 @@ class ClinicBrandingTests(TestCase):
             "CLINIC_BRAND_PRIMARY": "#224466",
             "CLINIC_BRAND_ACCENT": "#DDAA77",
             "CLINIC_BRAND_LOGO": "booking/brand.svg",
+            "CLINIC_BRAND_FONT": "Tahoma",
         }
         with patch.dict(os.environ, values):
             brand = clinic_branding(None)["brand"]
@@ -22,6 +23,7 @@ class ClinicBrandingTests(TestCase):
         self.assertEqual(brand["primary"], "#224466")
         self.assertEqual(brand["accent"], "#DDAA77")
         self.assertEqual(brand["logo"], "booking/brand.svg")
+        self.assertEqual(brand["font_family"], "Tahoma, sans-serif")
 
     def test_invalid_colors_and_logo_path_fall_back_safely(self):
         values = {
