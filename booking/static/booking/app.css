@@ -322,3 +322,27 @@ button:disabled{opacity:.48;cursor:not-allowed}
 #stage .booking-field{display:block;margin:0 0 12px;color:var(--brand-900);font-size:11px;font-weight:800}
 #stage .booking-field span{display:block;margin-bottom:4px}
 #stage .booking-field input{margin:0}
+
+
+/* Local, no-cost patient guidance panel */
+.smart-guide-section{background:#EEF1E9}
+.smart-guide-layout{display:grid;grid-template-columns:.85fr 1.15fr;gap:clamp(28px,7vw,90px);align-items:start}
+.smart-guide-layout .section-heading{margin:0}
+.smart-guide-panel{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--sand-500);padding:clamp(18px,3vw,30px);box-shadow:var(--shadow-soft)}
+.smart-guide-intro{display:flex;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.smart-guide-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--brand-900);color:#fff;font-family:Georgia,serif;font-size:23px}
+.smart-guide-intro strong,.smart-guide-intro small{display:block}
+.smart-guide-intro strong{font-size:13px;color:var(--brand-900)}
+.smart-guide-intro small{font-size:10px;color:var(--muted)}
+.guide-status{margin-inline-start:auto;font-size:9px;color:#39745B;background:#E7F0E8;padding:5px 9px;border-radius:30px}
+.smart-guide-form{margin-top:17px}
+.smart-guide-form label{display:block;font-size:11px;font-weight:800;color:var(--brand-900);margin-bottom:7px}
+.smart-guide-form input{width:100%;min-height:48px;padding:10px 13px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:var(--radius-sm)}
+.smart-guide-form input:focus{border-color:var(--brand-700)}
+.smart-guide-quick{display:flex;flex-wrap:wrap;gap:7px;margin:11px 0 15px}
+.smart-guide-quick button{border:1px solid var(--line);background:#F6F7F1;color:var(--brand-800);padding:7px 10px;border-radius:30px;font-size:10px;cursor:pointer}
+.smart-guide-quick button:hover{border-color:var(--brand-700);background:var(--sage-100)}
+.smart-guide-form>.button{width:100%;justify-content:center}
+.smart-guide-answer{min-height:66px;margin-top:14px;padding:13px 15px;background:#EAF0E9;border-inline-start:3px solid var(--brand-700);font-size:12px;line-height:2.1;color:var(--brand-900)}
+.smart-guide-disclaimer{font-size:9px!important;color:var(--muted);line-height:2;margin:12px 0 0}
+@media(max-width:680px){.smart-guide-layout{grid-template-columns:1fr;gap:24px}.smart-guide-panel{padding:18px 15px}.smart-guide-quick button{font-size:9px}}

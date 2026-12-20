@@ -140,6 +140,32 @@
       </div>
     </div></section>
 
+
+    <section class="section smart-guide-section" id="smart-guide" aria-labelledby="smart-guide-title">
+      <div class="container smart-guide-layout">
+        <div class="section-heading reveal">
+          <span class="eyebrow">راهنمای تعاملی / ۰۶</span>
+          <h2 id="smart-guide-title">برای ادامه مسیر،<br><em>راهنما همراه شماست.</em></h2>
+          <p>پاسخ‌های فوری درباره رزرو، پیگیری و پرداخت؛ بدون ارسال اطلاعات شخصی به سرویس بیرونی.</p>
+        </div>
+        <div class="smart-guide-panel">
+          <div class="smart-guide-intro"><span class="smart-guide-mark" aria-hidden="true">A</span><span><strong>راهنمای آرامان</strong><small>پاسخ‌گویی محلی درباره امکانات سایت</small></span><span class="guide-status">آماده پاسخ</span></div>
+          <form id="smart-guide-form" class="smart-guide-form">
+            <label for="smart-guide-question">سؤال خود را انتخاب یا کوتاه بنویسید</label>
+            <input id="smart-guide-question" name="question" maxlength="180" autocomplete="off" placeholder="مثلاً چطور نوبتم را پیگیری کنم؟" required>
+            <div class="smart-guide-quick">
+              <button type="button" data-guide-question="چطور نوبت رزرو کنم؟">رزرو نوبت</button>
+              <button type="button" data-guide-question="چطور نوبتم را لغو کنم؟">لغو یا تغییر نوبت</button>
+              <button type="button" data-guide-question="وضعیت پرداخت چیست؟">وضعیت پرداخت</button>
+            </div>
+            <button class="button button-primary" type="submit">دریافت راهنما <span aria-hidden="true">←</span></button>
+          </form>
+          <div id="smart-guide-answer" class="smart-guide-answer" role="status" aria-live="polite">یکی از موضوع‌ها را انتخاب کنید تا راهنمای مرتبط نمایش داده شود.</div>
+          <p class="smart-guide-disclaimer">این راهنما فقط درباره کار با سامانه است و جایگزین پزشک، تشخیص یا توصیه درمانی نیست. اطلاعات پزشکی یا شناسه نوبت را در این کادر وارد نکنید.</p>
+        </div>
+      </div>
+    </section>
+
     <section class="closing-cta"><div class="container closing-inner"><div><span class="eyebrow eyebrow-light">قدم بعدی / ۰۶</span><h2>از همین‌جا شروع کنید.</h2><p>پزشک و زمان مناسب خود را انتخاب کنید؛ ادامه مسیر روشن است.</p></div><a class="button button-accent" href="#book">دریافت نوبت <span aria-hidden="true">↙</span></a></div></section>
   </main>
   <footer class="site-footer"><div class="container footer-main"><a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true">{% if brand.logo %}<img src="{% static brand.logo %}" alt="">{% else %}<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M9 36 21.4 10.8c1.1-2.2 4.1-2.2 5.2 0L39 36" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16 25.5h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20.5 35.5c.7-4 2-6 3.5-6s2.8 2 3.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="24" cy="16" r="2.2" fill="currentColor"/></svg>{% endif %}</span><span class="brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span></a><p>اطلاعات و ظرفیت‌های نمایش‌داده‌شده بر اساس داده‌های ثبت‌شده در سامانه است.</p><a class="footer-top" href="#main-content">بازگشت به بالا ↑</a></div><div class="container footer-bottom"><span>© {{ brand.name }} — تمامی حقوق محفوظ است.</span><span>CARE, WITH CLARITY.</span></div></footer>
