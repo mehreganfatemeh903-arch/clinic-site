@@ -1,7 +1,7 @@
 import json
 from datetime import timedelta
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 from .models import Doctor, Slot, Appointment, Payment
 
@@ -35,3 +35,40 @@ class RequestSecurityTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("no-store", response["Cache-Control"])
         self.assertEqual(response["Referrer-Policy"], "no-referrer")
+
+    def test_staff_login_is_rate_limited(self):
+        responses = [
+            self.client.post("/accounts/login/", {"username": "unknown", "password": "wrong"})
+            for _ in range(11)
+        ]
+        self.assertEqual(responses[-1].status_code, 429)
+
+    def test_mock_payment_post_requires_csrf_token(self):
+        appointment = Appointment.objects.create(
+            slot=self.slot, patient_name="Patient", phone="09120000000", visit_type="video"
+        )
+        payment = Payment.objects.create(appointment=appointment, mode="full", amount=500000)
+        client = Client(enforce_csrf_checks=True)
+        response = client.post(
+            f"/payment/mock/{payment.reference}/result/", {"action": "success"}
+        )
+        self.assertEqual(response.status_code, 403)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, "pending")
+
+    def test_mock_payment_rejects_null_origin_even_with_csrf_token(self):
+        appointment = Appointment.objects.create(
+            slot=self.slot, patient_name="Patient", phone="09120000000", visit_type="video"
+        )
+        payment = Payment.objects.create(appointment=appointment, mode="full", amount=500000)
+        client = Client(enforce_csrf_checks=True)
+        client.get(f"/payment/mock/{payment.reference}/")
+        token = client.cookies["csrftoken"].value
+        response = client.post(
+            f"/payment/mock/{payment.reference}/result/",
+            {"action": "success"},
+            HTTP_ORIGIN="null", HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(response.status_code, 403)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, "pending")
