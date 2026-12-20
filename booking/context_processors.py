@@ -6,14 +6,25 @@ _HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 _STATIC_LOGO = re.compile(r"^[A-Za-z0-9_/-]+\.(?:svg|png|webp)$")
 
 
+def _luminance(color):
+    channels = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+    linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast(first, second):
+    lighter, darker = sorted((_luminance(first), _luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
 def clinic_branding(request):
-    """Expose validated, environment-driven white-label identity to templates."""
+    """Expose validated, contrast-checked, environment-driven white-label identity."""
     primary = os.environ.get("CLINIC_BRAND_PRIMARY", "#123D43").strip()
     accent = os.environ.get("CLINIC_BRAND_ACCENT", "#D2A66D").strip()
     logo = os.environ.get("CLINIC_BRAND_LOGO", "").strip().lstrip("/")
-    if not _HEX.fullmatch(primary):
+    if not _HEX.fullmatch(primary) or _contrast(primary, "#FFFFFF") < 4.5:
         primary = "#123D43"
-    if not _HEX.fullmatch(accent):
+    if not _HEX.fullmatch(accent) or _contrast(accent, "#263432") < 4.5:
         accent = "#D2A66D"
     if not _STATIC_LOGO.fullmatch(logo) or ".." in logo.split("/"):
         logo = ""
