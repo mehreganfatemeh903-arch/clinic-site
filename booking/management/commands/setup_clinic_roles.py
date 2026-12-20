@@ -11,7 +11,8 @@ class Command(BaseCommand):
         permissions = Permission.objects.filter(content_type__app_label="booking")
         reception.permissions.set(permissions.filter(codename__in=[
             "view_appointment", "view_payment", "view_doctor", "view_slot",
-            "view_doctorschedule", "view_doctortimeoff",
+            "view_doctorschedule", "add_doctorschedule", "change_doctorschedule",
+            "view_doctortimeoff", "add_doctortimeoff", "change_doctortimeoff",
         ]))
         doctor.permissions.set(permissions.filter(codename__in=["view_doctor", "view_slot"]))
         self.stdout.write(self.style.SUCCESS(
