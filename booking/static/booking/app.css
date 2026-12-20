@@ -52,7 +52,7 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .header-cta{min-height:43px;padding:8px 18px;font-size:12px}
 .mobile-menu-toggle{display:none}
 .hero-section{position:relative;isolation:isolate;overflow:hidden;background:var(--brand-900);color:#fff;padding:clamp(54px,7vw,92px) 0 24px}
-.hero-texture{position:absolute;inset:0;z-index:-1;opacity:.08;background-image:radial-gradient(rgba(255,255,255,.65) .8px,transparent .8px);background-size:22px 22px}
+.hero-texture{position:absolute;inset:0;z-index:-1;opacity:.08;background:none}
 .hero-layout{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(28px,6vw,78px);min-height:490px}
 .hero-copy{max-width:560px;padding-block:20px}
 .hero-copy h1{font-size:clamp(39px,5.5vw,66px);line-height:1.48;letter-spacing:-2px;margin:21px 0 15px;font-weight:850}
