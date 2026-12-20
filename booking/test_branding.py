@@ -42,3 +42,13 @@ class ClinicBrandingTests(TestCase):
         self.assertContains(response, "آرامان آزمایشی")
         for element_id in ("doctor-showcase", "doctor-search", "bar", "stage", "msg", "sum", "back", "next", "fast"):
             self.assertContains(response, f'id="{element_id}"')
+
+    def test_low_contrast_brand_colors_fall_back_to_accessible_defaults(self):
+        values = {
+            "CLINIC_BRAND_PRIMARY": "#EEEEEE",
+            "CLINIC_BRAND_ACCENT": "#123D43",
+        }
+        with patch.dict(os.environ, values):
+            brand = clinic_branding(None)["brand"]
+        self.assertEqual(brand["primary"], "#123D43")
+        self.assertEqual(brand["accent"], "#D2A66D")
