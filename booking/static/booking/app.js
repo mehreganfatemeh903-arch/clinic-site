@@ -6,7 +6,7 @@ const TITLES = ["\u0627\u0646\u062a\u062e\u0627\u0628 \u067e\u0632\u0634\u06a9",
 const TYPES = [["inperson", "\u062d\u0636\u0648\u0631\u06cc"], ["video", "\u0622\u0646\u0644\u0627\u06cc\u0646 \u062a\u0635\u0648\u06cc\u0631\u06cc"], ["text", "\u0622\u0646\u0644\u0627\u06cc\u0646 \u0645\u062a\u0646\u06cc"]];
 const initials = (name) => String(name || "").trim().slice(0, 1) || "پ";
 const el = (t, x, c) => { const e = document.createElement(t); e.textContent = x || ""; e.className = c || ""; return e; };
-const opt = (x, on, fn, c) => { const b = el("button", x, (c || "") + (on ? " on" : "")); b.type = "button"; b.onclick = fn; return b; };
+const opt = (x, on, fn, c) => { const b = el("button", x, (c || "") + (on ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", String(!!on)); b.onclick = fn; return b; };
 const fa = (s) => String(s).replace(/\d/g, (d) => "\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9"[d]);
 const en = (s) => String(s).replace(/[\u06f0-\u06f9]/g, (c) => "\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9".indexOf(c)).replace(/[\u0660-\u0669]/g, (c) => "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".indexOf(c));
 const dayLabel = (d) => { const p = d.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fa-IR", { weekday: "long", day: "numeric", month: "long" }); };
@@ -146,8 +146,8 @@ $("fast").onclick = () => {
     res.forEach((x) => { if (x.s && (!best || x.s.day + x.s.time < best.s.day + best.s.time)) best = x; });
     if (!best) { msg("\u0641\u0639\u0644\u0627\u064b \u0632\u0645\u0627\u0646 \u0622\u0632\u0627\u062f\u06cc \u067e\u06cc\u062f\u0627 \u0646\u0634\u062f."); return; }
     Object.assign(S, { doc: best.d.id, day: best.s.day, slot: best.s.id, time: best.s.time });
-    loadSlots().then(() => { step = S.type ? 3 : 1; draw(); $("book").scrollIntoView(); });
-  });
+    loadSlots().then(() => { step = S.type ? 3 : 1; draw(); $("book").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  }).catch(() => msg("دریافت زمان‌های آزاد انجام نشد؛ دوباره تلاش کنید."));
 };
 getJSON("/api/doctors/").then((r) => { docs = r.doctors; draw(); renderDoctorShowcase(); }).catch(() => { msg("\u062f\u0631\u06cc\u0627\u0641\u062a \u0641\u0647\u0631\u0633\u062a \u067e\u0632\u0634\u06a9\u0627\u0646 \u0645\u0648\u0641\u0642 \u0646\u0634\u062f."); });
 $("doctor-search")?.addEventListener("input", renderDoctorShowcase);
