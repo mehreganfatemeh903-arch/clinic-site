@@ -48,3 +48,23 @@ def book(slot, patient_name, phone, visit_type):
     except IntegrityError:
         raise ValidationError("This time is already booked.")
     return item
+
+# Local payment ledger. The test gateway never communicates with a bank.
+import uuid
+
+class Payment(models.Model):
+    MODE_CHOICES = [("deposit", "بیعانه"), ("full", "پرداخت کامل")]
+    STATUS_CHOICES = [("pending", "در انتظار پرداخت"), ("paid", "پرداخت موفق"), ("failed", "ناموفق")]
+    appointment = models.ForeignKey(Appointment, on_delete=models.PROTECT, related_name="payments")
+    reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    mode = models.CharField(max_length=10, choices=MODE_CHOICES)
+    amount = models.PositiveBigIntegerField(help_text="مبلغ به ریال")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.reference} - {self.get_status_display()}"

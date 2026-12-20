@@ -1,4 +1,4 @@
-(() => {
+﻿(() => {
 "use strict";
 const $ = (i) => document.getElementById(i);
 const S = {}; let step = 0, filter = "ALL", docs = [], slots = [];
@@ -47,6 +47,13 @@ function draw() {
   }
   if (step === 3) [["name", "\u0646\u0627\u0645 \u0648 \u0646\u0627\u0645 \u062e\u0627\u0646\u0648\u0627\u062f\u06af\u06cc"], ["tel", "\u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06cc\u0644"]].forEach(([k, p]) => {
     const i = el("input"); i.placeholder = p; i.setAttribute("aria-label", p); i.value = S[k] || ""; i.oninput = () => { S[k] = i.value; }; st.append(i); });
+  if (step === 3) {
+    const label = el("label", "روش پرداخت", "payment-label");
+    const select = el("select", "", "payment-mode"); select.id = "payment-mode";
+    [["deposit", "پرداخت بیعانه"], ["full", "پرداخت کامل"]].forEach(([v, t]) => { const o = el("option", t); o.value = v; select.append(o); });
+    select.value = S.payment_mode || "full"; select.onchange = () => { S.payment_mode = select.value; };
+    st.append(label, select);
+  }
   const d = docById(S.doc), ty = TYPES.find((t) => t[0] === S.type);
   $("sum").replaceChildren(...[["\u067e\u0632\u0634\u06a9", d && d.name], ["\u0646\u0648\u0639", ty && ty[1]], ["\u0631\u0648\u0632", S.day && dayLabel(S.day)], ["\u0633\u0627\u0639\u062a", S.time && fa(S.time)]]
     .map(([n, v]) => el("p", n + ": " + (v || "\u2014"))));
@@ -58,16 +65,13 @@ function submit() {
   $("next").disabled = true;
   fetch("/api/book/", { method: "POST", credentials: "same-origin",
     headers: { "Content-Type": "application/json", "X-CSRFToken": cookie("csrftoken") },
-    body: JSON.stringify({ slot: S.slot, name: S.name.trim(), phone: tel, visit: S.type }) })
+    body: JSON.stringify({ slot: S.slot, name: S.name.trim(), phone: tel, visit: S.type, payment_mode: S.payment_mode || "full" }) })
     .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
     .then(({ ok, j }) => {
       if (!ok) { msg(j.error === "taken" ? "\u0627\u06cc\u0646 \u0633\u0627\u0639\u062a \u0647\u0645\u06cc\u0646 \u062d\u0627\u0644\u0627 \u0631\u0632\u0631\u0648 \u0634\u062f\u061b \u0633\u0627\u0639\u062a \u062f\u06cc\u06af\u0631\u06cc \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f." : "\u0627\u0637\u0644\u0627\u0639\u0627\u062a \u0648\u0627\u0631\u062f\u0634\u062f\u0647 \u062f\u0631\u0633\u062a \u0646\u06cc\u0633\u062a.");
         if (j.error === "taken") { delete S.slot; delete S.time; step = 2; return loadSlots().then(draw); } return; }
-      const d = docById(S.doc), ty = TYPES.find((t) => t[0] === S.type);
-      const text = [d.name, ty[1], dayLabel(S.day), fa(S.time)].join("\u060c ");
-      delete S.slot; delete S.time; delete S.day; step = 0;
-      return loadSlots().then(() => { draw(); const c = el("div", "", "card on");
-        c.append(el("h3", "\u2705 \u0646\u0648\u0628\u062a \u0634\u0645\u0627 \u062b\u0628\u062a \u0634\u062f"), el("p", text)); $("stage").prepend(c); });
+      if (!j.checkout_url) { msg("رزرو ثبت شد اما نشانی پرداخت دریافت نشد؛ با کلینیک تماس بگیرید."); return; }
+      window.location.assign(j.checkout_url);
     })
     .catch(() => msg("\u0627\u0631\u062a\u0628\u0627\u0637 \u0628\u0627 \u0633\u0631\u0648\u0631 \u0628\u0631\u0642\u0631\u0627\u0631 \u0646\u0634\u062f\u061b \u062f\u0648\u0628\u0627\u0631\u0647 \u062a\u0644\u0627\u0634 \u06a9\u0646\u06cc\u062f."))
     .finally(() => { $("next").disabled = false; });

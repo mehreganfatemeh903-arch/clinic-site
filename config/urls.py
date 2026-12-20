@@ -9,4 +9,6 @@ urlpatterns = [
     path("api/doctors/", views.doctors),
     path("api/slots/", views.slots),
     path("api/book/", views.book_view),
+    path("payment/mock/<uuid:reference>/", views.payment_mock, name="payment_mock"),
+    path("payment/mock/<uuid:reference>/result/", views.payment_mock_result, name="payment_mock_result"),
 ]

@@ -24,3 +24,4 @@ input{width:100%;margin-bottom:10px}button:disabled{opacity:.35;cursor:not-allow
 .nav{display:flex;justify-content:space-between;margin-top:20px}#msg{color:#b4233c;margin-top:10px}
 footer{background:var(--ink);color:#cbd5e6;margin-top:60px;padding:30px;text-align:center}
 @media(max-width:800px){.book{grid-template-columns:1fr}aside{position:static}}
+.payment-label{display:block;font-weight:700;margin:14px 0 6px}.payment-mode{width:100%;margin:0 0 10px;padding:12px;border-radius:12px;background:#fff;border:1px solid var(--line);font:inherit;color:var(--ink)}

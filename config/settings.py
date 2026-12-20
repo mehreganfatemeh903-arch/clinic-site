@@ -29,3 +29,8 @@ TIME_ZONE = "Asia/Tehran"
 USE_TZ = True
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Test gateway: local simulation only; no bank or ZarinPal request is made.
+PAYMENT_TEST_MODE = os.environ.get("PAYMENT_TEST_MODE", "True").strip().lower() in {"1", "true", "yes", "on"}
+PAYMENT_DEPOSIT_AMOUNT = int(os.environ.get("PAYMENT_DEPOSIT_AMOUNT", "150000"))  # Rial
+PAYMENT_FULL_AMOUNT = int(os.environ.get("PAYMENT_FULL_AMOUNT", "500000"))  # Rial
