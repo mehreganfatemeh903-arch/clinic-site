@@ -5,7 +5,7 @@
 <p>نام: {{ appointment.patient_name }}</p><p>پزشک: {{ appointment.slot.doctor.name }}</p>
 <p>زمان: {{ appointment.slot.start|date:"Y/m/d H:i" }}</p>
 {% if appointment.cancelled %}<p>این نوبت لغو شده است.</p>
-{% elif has_paid %}<p>برای تغییر نوبت پرداخت‌شده با کلینیک تماس بگیرید.</p>
+{% elif appointment.payments.filter %}<p>برای تغییر نوبت پرداخت‌شده با کلینیک تماس بگیرید.</p>
 {% else %}
 <form id="cancel-form" method="post" action="{% url 'appointment_manage_action' appointment.manage_token %}">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="btn pri" type="submit">لغو نوبت</button></form>
 <h2>تغییر زمان نوبت</h2><form id="move-form" method="post" action="{% url 'appointment_manage_action' appointment.manage_token %}">{% csrf_token %}<input type="hidden" name="action" value="reschedule"><select name="slot" required>{% for slot in available_slots %}<option value="{{ slot.id }}">{{ slot.start|date:"Y/m/d H:i" }}</option>{% endfor %}</select><button class="btn pri" type="submit">ثبت زمان جدید</button></form>

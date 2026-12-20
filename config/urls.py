@@ -8,7 +8,9 @@ urlpatterns = [
     path("", views.index),
     path("api/doctors/", views.doctors),
     path("api/slots/", views.slots),
-    path("api/book/", views.book_view),\n    path("appointment/manage/<uuid:token>/", views.appointment_manage, name="appointment_manage"),\n    path("appointment/manage/<uuid:token>/action/", views.appointment_manage_action, name="appointment_manage_action"),
+    path("api/book/", views.book_view),
+    path("appointment/manage/<uuid:token>/", views.appointment_manage, name="appointment_manage"),
+    path("appointment/manage/<uuid:token>/action/", views.appointment_manage_action, name="appointment_manage_action"),
     path("payment/mock/<uuid:reference>/", views.payment_mock, name="payment_mock"),
     path("payment/mock/<uuid:reference>/result/", views.payment_mock_result, name="payment_mock_result"),
 ]

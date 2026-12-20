@@ -209,7 +209,6 @@ def payment_mock_result(request, reference):
                 payment.paid_at = timezone.now()
                 payment.save(update_fields=["status", "paid_at"])
                 AuditEvent.objects.create(action="payment_paid", appointment=appointment, payment=payment)
-                AuditEvent.objects.create(action="payment_paid", appointment=appointment, payment=payment)
 
             else:
                 payment.status = "failed"
@@ -222,7 +221,7 @@ def payment_mock_result(request, reference):
     return render(
         request,
         "booking/payment_result.html",
-        {"payment": payment},
+        {"payment": payment, "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token])},
     )
 
 
