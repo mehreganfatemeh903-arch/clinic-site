@@ -59,7 +59,12 @@ function draw() {
     if (v !== "ALL" && cur && cur.specialty !== v) { delete S.doc; delete S.day; delete S.slot; delete S.time; }
     step = 0; draw(); })));
   renderDoctorShowcase();
-  $("bar").replaceChildren(...[0, 1, 2, 3].map((i) => { const part = el("span", "", i <= step ? "done" : ""); part.setAttribute("aria-label", TITLES[i]); part.title = TITLES[i]; return part; }));
+  $("bar").setAttribute("role", "progressbar");
+  $("bar").setAttribute("aria-valuemin", "1");
+  $("bar").setAttribute("aria-valuemax", "4");
+  $("bar").setAttribute("aria-valuenow", String(step + 1));
+  $("bar").setAttribute("aria-valuetext", "مرحله " + fa(step + 1) + " از ۴: " + TITLES[step]);
+  $("bar").replaceChildren(...[0, 1, 2, 3].map((i) => { const part = el("span", "", i <= step ? "done" : ""); part.setAttribute("aria-hidden", "true"); part.title = TITLES[i]; return part; }));
   const st = $("stage"); st.replaceChildren(el("h3", TITLES[step]));
   if (step === 0) {
     const g = el("div", "", "grid");
@@ -84,8 +89,15 @@ function draw() {
       st.append(el("h3", "\u0633\u0627\u0639\u062a\u200c\u0647\u0627\u06cc \u0622\u0632\u0627\u062f"), t);
     }
   }
-  if (step === 3) [["name", "\u0646\u0627\u0645 \u0648 \u0646\u0627\u0645 \u062e\u0627\u0646\u0648\u0627\u062f\u06af\u06cc"], ["tel", "\u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06cc\u0644"]].forEach(([k, p]) => {
-    const i = el("input"); i.placeholder = p; i.setAttribute("aria-label", p); i.value = S[k] || ""; i.oninput = () => { S[k] = i.value; }; st.append(i); });
+  if (step === 3) [["name", "نام و نام خانوادگی"], ["tel", "شماره موبایل"]].forEach(([k, p]) => {
+    const field = el("label", "", "booking-field");
+    field.append(el("span", p));
+    const i = el("input"); i.placeholder = p; i.value = S[k] || "";
+    i.autocomplete = k === "name" ? "name" : "tel";
+    if (k === "tel") { i.type = "tel"; i.inputMode = "tel"; }
+    i.setAttribute("aria-label", p); i.oninput = () => { S[k] = i.value; };
+    field.append(i); st.append(field);
+  });
   if (step === 3) {
     const label = el("label", "روش پرداخت", "payment-label");
     const select = el("select", "", "payment-mode"); select.id = "payment-mode";
