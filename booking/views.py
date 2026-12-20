@@ -7,7 +7,8 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
-from django.utils import timezone\nfrom django.views.decorators.cache import never_cache
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
@@ -130,9 +131,12 @@ def book_view(request):
         ).exists()
         return fail("taken" if taken else "invalid")
 
+    AuditEvent.objects.create(action="booking_created", appointment=appointment, details={"slot_id": slot.id, "visit_type": visit})
+
     return JsonResponse({
         "ok": True,
         "id": appointment.id,
+        "manage_url": reverse("appointment_manage", args=[appointment.manage_token]),
         "payment_reference": str(payment.reference),
         "checkout_url": reverse("payment_mock", args=[payment.reference]),
         "payment_test_mode": settings.PAYMENT_TEST_MODE,
@@ -160,13 +164,13 @@ def payment_mock(request, reference):
         return render(
             request,
             "booking/payment_result.html",
-            {"payment": payment},
+            {"payment": payment, "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token])},
         )
 
     return render(
         request,
         "booking/payment_mock.html",
-        {"payment": payment},
+        {"payment": payment, "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token])},
     )
 
 
@@ -203,11 +207,13 @@ def payment_mock_result(request, reference):
 
                 payment.status = "paid"
                 payment.paid_at = timezone.now()
-                payment.save(update_fields=["status", "paid_at"])\n                AuditEvent.objects.create(action="payment_paid", appointment=appointment, payment=payment)
+                payment.save(update_fields=["status", "paid_at"])
+                AuditEvent.objects.create(action="payment_paid", appointment=appointment, payment=payment)
 
             else:
                 payment.status = "failed"
                 payment.save(update_fields=["status"])
+                AuditEvent.objects.create(action="payment_failed", appointment=appointment, payment=payment)
 
                 appointment.cancelled = True
                 appointment.save(update_fields=["cancelled"])
@@ -215,7 +221,7 @@ def payment_mock_result(request, reference):
     return render(
         request,
         "booking/payment_result.html",
-        {"payment": payment},
+        {"payment": payment, "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token])},
     )
 
 
@@ -231,7 +237,7 @@ def appointment_manage(request, token):
         start__gt=timezone.now(),
     ).exclude(appointments__cancelled=False).order_by("start")[:80]
     return render(request, "booking/appointment_manage.html", {
-        "appointment": appointment, "available_slots": available,
+        "appointment": appointment, "available_slots": available, "has_paid": appointment.payments.filter(status="paid").exists(),
     })
 
 
