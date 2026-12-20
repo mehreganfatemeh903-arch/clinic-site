@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import IntegrityError, models, transaction
 from django.utils import timezone
+import uuid
 
 
 class Doctor(models.Model):
@@ -32,6 +33,7 @@ class Appointment(models.Model):
     phone = models.CharField(max_length=11, validators=[RegexValidator(r"^09[0-9]{9}$")])
     visit_type = models.CharField(max_length=10, choices=VISIT)
     cancelled = models.BooleanField(default=False)
+    manage_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["slot"], condition=models.Q(cancelled=False), name="one_active_per_slot")]
@@ -50,7 +52,6 @@ def book(slot, patient_name, phone, visit_type):
     return item
 
 # Local payment ledger. The test gateway never communicates with a bank.
-import uuid
 
 class Payment(models.Model):
     MODE_CHOICES = [("deposit", "بیعانه"), ("full", "پرداخت کامل")]
