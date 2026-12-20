@@ -63,9 +63,13 @@ function draw() {
   const st = $("stage"); st.replaceChildren(el("h3", TITLES[step]));
   if (step === 0) {
     const g = el("div", "", "grid");
-    docs.filter((d) => filter === "ALL" || d.specialty === filter).forEach((d, i) => {
+    docs.filter((d) => filter === "ALL" || d.specialty === filter).forEach((d) => {
       const b = opt("", S.doc === d.id, () => pickDoc(d.id), "doc");
-      b.append(el("div", ICONS[i % ICONS.length], "av"), el("b", d.name), el("small", d.specialty)); g.append(b); });
+      b.setAttribute("aria-pressed", String(S.doc === d.id));
+      const avatar = el("div", initials(d.name), "av");
+      const copy = el("span", "", "doc-copy");
+      copy.append(el("b", d.name), el("small", d.specialty));
+      b.append(avatar, copy); g.append(b); });
     st.append(g);
   }
   if (step === 1) { const r = el("div", "", "row"); TYPES.forEach((t) => r.append(opt(t[1], S.type === t[0], () => pick("type", t[0])))); st.append(r); }
