@@ -28,6 +28,12 @@ def clinic_branding(request):
         accent = "#D2A66D"
     if not _STATIC_LOGO.fullmatch(logo) or ".." in logo.split("/"):
         logo = ""
+    font_options = {
+        "Vazirmatn": '"Vazirmatn", "IRANSansX", Tahoma, sans-serif',
+        "Tahoma": "Tahoma, sans-serif",
+        "System": "system-ui, Tahoma, sans-serif",
+    }
+    font_family = font_options.get(os.environ.get("CLINIC_BRAND_FONT", "Vazirmatn").strip(), font_options["Vazirmatn"])
     name = os.environ.get("CLINIC_BRAND_NAME", "آرامان").strip()[:60] or "آرامان"
     subtitle = os.environ.get("CLINIC_BRAND_SUBTITLE", "مرکز خدمات سلامت").strip()[:80] or "مرکز خدمات سلامت"
     return {
@@ -37,5 +43,6 @@ def clinic_branding(request):
             "primary": primary,
             "accent": accent,
             "logo": logo,
+            "font_family": font_family,
         }
     }
