@@ -100,7 +100,7 @@ function draw() {
   });
   if (step === 3) {
     const label = el("label", "روش پرداخت", "payment-label");
-    const select = el("select", "", "payment-mode"); select.id = "payment-mode";
+    const select = el("select", "", "payment-mode"); select.id = "payment-mode"; label.htmlFor = "payment-mode";
     [["deposit", "پرداخت بیعانه"], ["full", "پرداخت کامل"]].forEach(([v, t]) => { const o = el("option", t); o.value = v; select.append(o); });
     select.value = S.payment_mode || "full"; select.onchange = () => { S.payment_mode = select.value; };
     st.append(label, select);
@@ -154,6 +154,13 @@ $("doctor-search")?.addEventListener("input", renderDoctorShowcase);
 $("mobile-menu-toggle")?.addEventListener("click", () => {
   const nav = $("primary-nav"); const open = nav.classList.toggle("is-open");
   $("mobile-menu-toggle").setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && $("primary-nav")?.classList.contains("is-open")) {
+    $("primary-nav").classList.remove("is-open");
+    $("mobile-menu-toggle").setAttribute("aria-expanded", "false");
+    $("mobile-menu-toggle").focus();
+  }
 });
 document.querySelectorAll('a[href^="#"]').forEach((link) => link.addEventListener("click", () => {
   $("primary-nav")?.classList.remove("is-open"); $("mobile-menu-toggle")?.setAttribute("aria-expanded","false");
