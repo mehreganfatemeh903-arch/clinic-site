@@ -16,6 +16,10 @@ from .models import Appointment, Doctor, Payment, Slot
 class TestPaymentFlow(TestCase):
     def setUp(self):
         cache.clear()
+        # Give each test method an isolated client IP so shared rate-limit
+        # state from other test classes cannot affect payment assertions.
+        test_ip = (sum(ord(ch) for ch in self._testMethodName) % 200) + 1
+        self.client.defaults["REMOTE_ADDR"] = f"198.51.100.{test_ip}"
         doctor = Doctor.objects.create(name="Test Doctor", specialty="General")
         self.slot = Slot.objects.create(
             doctor=doctor,
