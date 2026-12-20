@@ -8,15 +8,18 @@ class RequestSecurityMiddleware:
     WINDOW_SECONDS = 60
     BOOK_LIMIT = 8
     PAYMENT_LIMIT = 20
+    LOGIN_LIMIT = 10
+    LOGIN_PATHS = {"/accounts/login/", "/admin/login/"}
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         path = request.path
+        login_post = request.method == "POST" and path in self.LOGIN_PATHS
         protected = path == "/api/book/" or path.startswith("/appointment/manage/") or (
             path.startswith("/payment/mock/") and path.endswith("/result/")
-        )
+        ) or login_post
         if protected:
             try:
                 declared_length = int(request.META.get("CONTENT_LENGTH") or 0)
@@ -29,9 +32,15 @@ class RequestSecurityMiddleware:
             if request.method == "POST":
                 address = request.META.get("REMOTE_ADDR", "unknown")
                 digest = hashlib.sha256(address.encode("utf-8", "ignore")).hexdigest()[:24]
-                bucket = "book" if path == "/api/book/" else ("manage" if path.startswith("/appointment/manage/") else "payment")
+                if path == "/api/book/":
+                    bucket, limit = "book", self.BOOK_LIMIT
+                elif path.startswith("/appointment/manage/"):
+                    bucket, limit = "manage", 10
+                elif path.startswith("/payment/mock/"):
+                    bucket, limit = "payment", self.PAYMENT_LIMIT
+                else:
+                    bucket, limit = "login", self.LOGIN_LIMIT
                 key = f"rate:{bucket}:{digest}"
-                limit = self.BOOK_LIMIT if bucket == "book" else (10 if bucket == "manage" else self.PAYMENT_LIMIT)
                 try:
                     cache.add(key, 0, timeout=self.WINDOW_SECONDS)
                     count = cache.incr(key)
