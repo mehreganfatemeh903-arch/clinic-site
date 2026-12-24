@@ -178,6 +178,9 @@ class StaffPortalTests(TestCase):
         self.assertFalse(inactive.is_active)
 
     def test_reception_can_cancel_pending_appointment_with_audit(self):
+        payment = Payment.objects.create(
+            appointment=self.own_appointment, mode="full", amount=500000, status="pending"
+        )
         self.client.force_login(self.reception)
         response = self.client.post(f"/staff/appointments/{self.own_appointment.id}/", {"action": "cancel"})
         self.assertEqual(response.status_code, 200)
@@ -185,6 +188,11 @@ class StaffPortalTests(TestCase):
         self.assertTrue(self.own_appointment.cancelled)
         self.assertTrue(AuditEvent.objects.filter(
             appointment=self.own_appointment, action="booking_cancelled", actor_label="reception"
+        ).exists())
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, "failed")
+        self.assertTrue(AuditEvent.objects.filter(
+            action="payment_failed", payment=payment, details__source="staff_cancellation"
         ).exists())
 
     def test_reception_can_reschedule_to_free_slot_of_same_doctor(self):
@@ -197,6 +205,37 @@ class StaffPortalTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.own_appointment.refresh_from_db()
         self.assertEqual(self.own_appointment.slot_id, target.id)
+
+    def test_reception_can_confirm_a_manually_verified_pending_payment(self):
+        payment = Payment.objects.create(
+            appointment=self.own_appointment, mode="deposit", amount=150000, status="pending"
+        )
+        self.client.force_login(self.reception)
+        response = self.client.post(
+            f"/staff/appointments/{self.own_appointment.id}/",
+            {"action": "confirm_manual_payment", "verified": "yes"},
+        )
+        self.assertEqual(response.status_code, 200)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, "paid")
+        self.assertIsNotNone(payment.paid_at)
+        self.assertTrue(AuditEvent.objects.filter(
+            action="payment_paid", payment=payment,
+            details__source="manual_offline_verification", actor_label="reception",
+        ).exists())
+
+    def test_manual_payment_requires_explicit_staff_verification(self):
+        payment = Payment.objects.create(
+            appointment=self.own_appointment, mode="full", amount=500000, status="pending"
+        )
+        self.client.force_login(self.reception)
+        response = self.client.post(
+            f"/staff/appointments/{self.own_appointment.id}/",
+            {"action": "confirm_manual_payment"},
+        )
+        self.assertEqual(response.status_code, 400)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, "pending")
 
     def test_staff_cannot_change_paid_appointment(self):
         Payment.objects.create(
