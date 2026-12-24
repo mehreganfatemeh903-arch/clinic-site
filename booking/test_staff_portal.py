@@ -89,6 +89,19 @@ class StaffPortalTests(TestCase):
         }), content_type="application/json")
         self.assertEqual(booking.status_code, 400)
 
+    def test_time_off_warning_counts_legacy_slots_without_weekly_schedule(self):
+        self.client.force_login(self.reception)
+        start = self.own_slot.start
+        response = self.client.post("/staff/schedule/", {
+            "action": "add_timeoff",
+            "doctor": self.doctor.id,
+            "start": timezone.localtime(start + timedelta(minutes=15)).strftime("%Y-%m-%dT%H:%M"),
+            "end": timezone.localtime(start + timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%M"),
+            "reason": "partial legacy slot overlap",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "هشدار: 1 نوبت فعال")
+
     def test_deactivated_schedule_hides_previously_generated_slots(self):
         local_start = timezone.localtime(timezone.now() + timedelta(days=5)).replace(
             hour=9, minute=0, second=0, microsecond=0
