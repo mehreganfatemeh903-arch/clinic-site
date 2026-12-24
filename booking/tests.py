@@ -30,6 +30,7 @@ class BookingTests(TestCase):
 
     def test_past_slot(self):
         self.slot.start = timezone.now() - timedelta(hours=1)
+        self.slot.save(update_fields=["start"])
         with self.assertRaises(ValidationError):
             book(self.slot, "x", "09120000000", "video")
 
