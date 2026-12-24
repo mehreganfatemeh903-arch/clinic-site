@@ -346,3 +346,15 @@ button:disabled{opacity:.48;cursor:not-allowed}
 .smart-guide-answer{min-height:66px;margin-top:14px;padding:13px 15px;background:#EAF0E9;border-inline-start:3px solid var(--brand-700);font-size:12px;line-height:2.1;color:var(--brand-900)}
 .smart-guide-disclaimer{font-size:9px!important;color:var(--muted);line-height:2;margin:12px 0 0}
 @media(max-width:680px){.smart-guide-layout{grid-template-columns:1fr;gap:24px}.smart-guide-panel{padding:18px 15px}.smart-guide-quick button{font-size:9px}}
+
+
+/* Explicit payment-state disclosure in the booking flow */
+.payment-offline-note,.payment-test-note{margin:12px 0;padding:12px 14px;border-inline-start:3px solid var(--sand-500);background:#F1EDE3;color:#4D5146;font-size:11px;line-height:2}
+.payment-test-note{background:#F7ECE8;border-inline-start-color:var(--danger);color:#8C433D}
+[data-theme="dark"] .payment-offline-note,[data-theme="dark"] .payment-test-note{background:#293A35;color:#DCE8E0;border-color:var(--sand-500)}
+@media(max-width:380px){
+  .header-inner{gap:6px}
+  .brand-copy small{display:none}
+  .header-cta{min-height:36px;padding-inline:7px;font-size:9px;gap:4px}
+  .theme-toggle{width:34px;min-width:34px;height:34px;padding:4px}
+}
