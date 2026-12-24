@@ -49,7 +49,10 @@ class Appointment(models.Model):
 def validate_public_slot(slot, now=None):
     """Apply the public booking window and doctor eligibility to every patient-facing booking path."""
     now = now or timezone.now()
-    if slot.start <= now or slot.start >= now + timedelta(days=14) or not slot.doctor.is_active:
+    is_time_off = DoctorTimeOff.objects.filter(
+        doctor_id=slot.doctor_id, start__lte=slot.start, end__gt=slot.start
+    ).exists()
+    if slot.start <= now or slot.start >= now + timedelta(days=14) or not slot.doctor.is_active or is_time_off:
         raise ValidationError("This time cannot be booked.")
 
 
