@@ -279,6 +279,24 @@ class StaffPortalTests(TestCase):
             self.client.get(f"/staff/appointments/{self.own_appointment.id}/").status_code, 403
         )
 
+    def test_staff_sensitive_forms_require_browser_confirmation(self):
+        self.client.force_login(self.reception)
+        schedule = DoctorSchedule.objects.create(
+            doctor=self.doctor, weekday=0, start_time=time(9, 0),
+            end_time=time(12, 0), slot_minutes=30,
+        )
+        schedule_response = self.client.get("/staff/schedule/")
+        self.assertContains(schedule_response, "data-confirm=")
+        self.assertContains(schedule_response, "لغو مرخصی شود؟")
+        self.assertContains(schedule_response, "staff.js")
+
+        appointment_response = self.client.get(
+            f"/staff/appointments/{self.own_appointment.id}/"
+        )
+        self.assertContains(appointment_response, "زمان نوبت به ظرفیت انتخاب‌شده منتقل شود؟")
+        self.assertContains(appointment_response, "از لغو این نوبت اطمینان دارید؟")
+        self.assertContains(appointment_response, "staff.js")
+
     def test_role_setup_is_repeatable(self):
         call_command("setup_clinic_roles")
         call_command("setup_clinic_roles")
