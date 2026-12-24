@@ -14,7 +14,7 @@
   <meta property="og:description" content="پزشک موردنظر را پیدا کنید، زمان آزاد را ببینید و نوبت خود را مرحله‌به‌مرحله ثبت کنید.">
   <title>{{ brand.name }} | رزرو نوبت و خدمات سلامت</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'booking/favicon.svg' %}">
-  <link rel="stylesheet" href="{% static 'booking/app.css' %}?v=20261225">
+  <link rel="stylesheet" href="{% static 'booking/app.css' %}?v=20261225-bookingflow2">
   <link rel="stylesheet" href="{% static 'booking/motion.css' %}?v=20261220">
 </head>
 <body class="public-site">
@@ -172,7 +172,7 @@
     <section class="closing-cta"><div class="container closing-inner"><div><span class="eyebrow eyebrow-light">قدم بعدی / ۰۶</span><h2>از همین‌جا شروع کنید.</h2><p>پزشک و زمان مناسب خود را انتخاب کنید؛ ادامه مسیر روشن است.</p></div><a class="button button-accent" href="#book">دریافت نوبت <span aria-hidden="true">↙</span></a></div></section>
   </main>
   <footer class="site-footer"><div class="container footer-main"><a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true">{% if brand.logo %}<img src="{% static brand.logo %}" alt="">{% else %}<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M9 36 21.4 10.8c1.1-2.2 4.1-2.2 5.2 0L39 36" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16 25.5h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20.5 35.5c.7-4 2-6 3.5-6s2.8 2 3.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="24" cy="16" r="2.2" fill="currentColor"/></svg>{% endif %}</span><span class="brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span></a><p>اطلاعات و ظرفیت‌های نمایش‌داده‌شده بر اساس داده‌های ثبت‌شده در سامانه است.</p><a class="footer-top" href="#main-content">بازگشت به بالا ↑</a></div><div class="container footer-bottom"><span>© {{ brand.name }} — تمامی حقوق محفوظ است.</span><span>CARE, WITH CLARITY.</span></div></footer>
-  <script src="{% static 'booking/app.js' %}?v=20261225" defer></script>
+  <script src="{% static 'booking/app.js' %}?v=20261225-bookingflow2" defer></script>
   <script src="{% static 'booking/motion.js' %}?v=20261220" defer></script>
 </body>
 </html>
