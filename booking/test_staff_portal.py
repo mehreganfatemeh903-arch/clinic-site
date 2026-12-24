@@ -5,7 +5,7 @@ from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
-from .models import Appointment, Doctor, DoctorSchedule, DoctorTimeOff, Slot
+from .models import Appointment, Doctor, DoctorSchedule, DoctorTimeOff, Payment, Slot
 
 
 class StaffPortalTests(TestCase):
@@ -135,6 +135,46 @@ class StaffPortalTests(TestCase):
         self.assertEqual(response.status_code, 200)
         schedule.refresh_from_db()
         self.assertTrue(schedule.is_active)
+
+
+    def test_reception_can_cancel_pending_appointment_with_audit(self):
+        self.client.force_login(self.reception)
+        response = self.client.post(f"/staff/appointments/{self.own_appointment.id}/", {"action": "cancel"})
+        self.assertEqual(response.status_code, 200)
+        self.own_appointment.refresh_from_db()
+        self.assertTrue(self.own_appointment.cancelled)
+        self.assertTrue(AuditEvent.objects.filter(
+            appointment=self.own_appointment, action="booking_cancelled", actor_label="reception"
+        ).exists())
+
+    def test_reception_can_reschedule_to_free_slot_of_same_doctor(self):
+        target = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=6))
+        self.client.force_login(self.reception)
+        response = self.client.post(
+            f"/staff/appointments/{self.own_appointment.id}/",
+            {"action": "reschedule", "slot": target.id},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.own_appointment.refresh_from_db()
+        self.assertEqual(self.own_appointment.slot_id, target.id)
+
+    def test_staff_cannot_change_paid_appointment(self):
+        Payment.objects.create(
+            appointment=self.own_appointment, mode="full", amount=500000, status="paid"
+        )
+        self.client.force_login(self.reception)
+        response = self.client.post(
+            f"/staff/appointments/{self.own_appointment.id}/", {"action": "cancel"}
+        )
+        self.assertEqual(response.status_code, 409)
+        self.own_appointment.refresh_from_db()
+        self.assertFalse(self.own_appointment.cancelled)
+
+    def test_doctor_cannot_open_staff_appointment_management(self):
+        self.client.force_login(self.doctor_user)
+        self.assertEqual(
+            self.client.get(f"/staff/appointments/{self.own_appointment.id}/").status_code, 403
+        )
 
     def test_role_setup_is_repeatable(self):
         call_command("setup_clinic_roles")
