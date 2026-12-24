@@ -97,6 +97,23 @@ class StaffPortalTests(TestCase):
         }), content_type="application/json")
         self.assertEqual(booking.status_code, 400)
 
+    def test_reception_can_cancel_time_off_with_audit(self):
+        start = timezone.now() + timedelta(days=8)
+        timeoff = DoctorTimeOff.objects.create(
+            doctor=self.doctor, start=start, end=start + timedelta(hours=2),
+            reason="mistaken entry",
+        )
+        self.client.force_login(self.reception)
+        response = self.client.post("/staff/schedule/", {
+            "action": "cancel_timeoff", "timeoff": timeoff.id,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(DoctorTimeOff.objects.filter(pk=timeoff.pk).exists())
+        self.assertTrue(AuditEvent.objects.filter(
+            action="timeoff_cancelled", actor_label="reception",
+            details__timeoff_id=timeoff.id,
+        ).exists())
+
     def test_time_off_warning_counts_legacy_slots_without_weekly_schedule(self):
         self.client.force_login(self.reception)
         start = self.own_slot.start
