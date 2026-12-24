@@ -1,208 +1,86 @@
+# Araman Clinic — Appointment & Clinic Operations
 
-# Clinic Appointment Booking System
-# سامانه رزرو آنلاین نوبت کلینیک
+سامانه فارسی و راست‌چین آرامان برای نمایش خدمات کلینیک، رزرو نوبت و مدیریت عملیات نوبت‌دهی.
 
-A Persian, RTL clinic appointment booking application built with Django. Patients can browse doctors, explore available appointment slots, select a visit type, and book appointments through a simple multi-step interface.
+## قابلیت‌های پیاده‌سازی‌شده
 
-یک سامانه رزرو آنلاین نوبت کلینیک با رابط کاربری فارسی و راست‌چین، توسعه‌یافته با Django. کاربران می‌توانند پزشکان را مشاهده کنند، زمان‌های خالی را بررسی کنند، نوع ویزیت را انتخاب کنند و نوبت خود را ثبت کنند.
+- وب‌سایت عمومی با هویت بصری قابل تنظیم، معرفی پزشکان و تخصص‌ها، FAQ و راهنمای محلی کار با سامانه.
+- فرایند رزرو چندمرحله‌ای، نمایش ظرفیت‌های آزاد، انتخاب نوع ویزیت و ثبت نوبت.
+- نرمال‌سازی ارقام فارسی/عربی شماره تلفن و اعتبارسنجی سمت سرور.
+- جلوگیری از رزرو هم‌زمان یک ظرفیت با قید یکتایی پایگاه داده.
+- صفحه محرمانه پیگیری نوبت با امکان لغو یا تغییر زمان، مشروط به وضعیت پرداخت.
+- برنامه هفتگی پزشک، مرخصی و تولید تکرارپذیر ظرفیت.
+- پنل کارکنان با نقش‌های مدیر، پذیرش و پزشک؛ محدودسازی مشاهده پزشک به پروفایل متصل.
+- گزارش CSV با کنترل مجوز و خنثی‌سازی ورودی‌های خطرناک spreadsheet.
+- دفتر ثبت پرداخت و درگاه Mock صرفاً برای توسعه و آزمون.
+- ثبت رخدادهای عملیاتی، محدودیت نرخ، هدرهای امنیتی و محافظت CSRF.
+- CI برای بررسی تنظیمات Django، migrationها، JavaScript و تست‌ها.
 
-## Features | امکانات
+## وضعیت پرداخت و اعلان‌ها — مهم
 
-- Persian RTL user interface
-- Doctor listing and specialty filtering
-- Available appointment slots for the next 14 days
-- Four-step appointment booking process
-- In-person, video, and text consultation options
-- Suggested nearest available appointment
-- Booking summary and confirmation
-- Persian and Arabic phone digit normalization
-- Server-side input validation
-- CSRF-protected booking endpoint
-- Database-level prevention of duplicate active bookings
-- Django admin management for doctors, slots, and appointments
-- Demo data generation command
+این شاخه در حال حاضر **درگاه بانکی واقعی ندارد**. در حالت عادی، ثبت نوبت یک رکورد پرداخت با وضعیت `pending` ایجاد می‌کند؛ این وضعیت به معنی دریافت وجه نیست. درگاه Mock فقط با `PAYMENT_TEST_MODE=True` در توسعه قابل استفاده است و در Production ممنوع است.
 
-## Tech Stack | فناوری‌ها
+گردش ارسال عملیاتی ایمیل/پیامک، تأیید شماره تلفن و صف retry در این نسخه پیاده‌سازی نشده است. تنظیم SMTP به‌تنهایی به معنی ارسال اعلان نیست. هیچ پیام موفقیت ارسال‌شده‌ای نباید به بیمار نمایش داده شود مگر ارسال و تحویل توسط provider واقعاً تأیید شود.
 
-- Python
-- Django
-- SQLite (development database)
-- HTML5
-- CSS3
-- JavaScript
+## فناوری‌ها
 
-## Project Structure | ساختار پروژه
+- Python 3.12
+- Django 6.1
+- SQLite برای توسعه محلی
+- PostgreSQL و Redis برای Production
+- HTML, CSS, JavaScript
 
-```text
-clinic-site/
-├── booking/
-│   ├── management/
-│   │   └── commands/
-│   │       └── seed_demo.py
-│   ├── migrations/
-│   ├── static/booking/
-│   ├── templates/booking/
-│   ├── admin.py
-│   ├── models.py
-│   ├── tests.py
-│   └── views.py
-├── config/
-│   ├── settings.py
-│   └── urls.py
-├── .env.example
-├── .gitignore
-├── manage.py
-└── requirements.txt
-```
-
-## Installation & Setup | نصب و راه‌اندازی
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/mehreganfatemeh903-arch/clinic-site.git
-cd clinic-site
-```
-
-### 2. Create a virtual environment
-
-Windows PowerShell:
+## راه‌اندازی محلی در Windows PowerShell
 
 ```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-```
-
-Linux / macOS:
-
-```bash
-python -m venv venv
-source venv/bin/activate
-```
-
-### 3. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Configure environment variables
-
-Copy `.env.example` to `.env` and configure the required variables in your environment.
-
-Note: Django does not automatically load `.env` files without an additional package.
-
-Generate a secure Django secret key:
-
-```bash
-python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
-```
-
-Configure:
-
-- `DJANGO_SECRET_KEY`
-- `DJANGO_DEBUG`
-- `DJANGO_ALLOWED_HOSTS`
-
-For production, keep `DJANGO_DEBUG=False` and use a strong secret key.
-
-### 5. Apply database migrations
-
-```bash
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+$env:DJANGO_DEBUG = "True"
+$env:DJANGO_SECRET_KEY = "local-development-secret-change-me"
+$env:DJANGO_ALLOWED_HOSTS = "127.0.0.1,localhost"
+$env:PAYMENT_TEST_MODE = "False"
 python manage.py migrate
-```
-
-### 6. Generate demo data (optional)
-
-```bash
-python manage.py seed_demo
-```
-
-This command creates fictional sample doctors and appointment slots for demonstration purposes.
-
-### 7. Create an administrator
-
-```bash
-python manage.py createsuperuser
-```
-
-### 8. Start the development server
-
-```bash
+python manage.py check
+python manage.py test
 python manage.py runserver
 ```
 
-Open the application:
+برای اجرای کامل رابط، ابتدا از پنل Django Admin پزشکان، برنامه هفتگی و مرخصی را ثبت کنید؛ سپس ظرفیت‌ها را از پنل کارکنان یا فرمان `generate_slots` بسازید. فرمان `seed_demo` فقط داده ساختگی تولید می‌کند.
 
-http://127.0.0.1:8000/
+## نقش‌ها
 
-Admin panel:
+```powershell
+python manage.py setup_clinic_roles
+```
 
-http://127.0.0.1:8000/admin/
+- حساب پذیرش را به گروه `Clinic Reception` اضافه کنید.
+- حساب پزشک را به گروه `Clinic Doctor` اضافه و در پروفایل Doctor به فیلد User متصل کنید.
+- حساب مدیر باید مجوزهای staff/superuser مناسب داشته باشد.
+- از حساب‌های ساختگی و داده غیرواقعی در آزمون استفاده کنید.
 
-## API Endpoints | مسیرهای API
+## Production
 
-| Method | Endpoint | Description |
+Production فقط با پیکربندی کامل و secrets امن قابل راه‌اندازی است. تنظیمات در نبود PostgreSQL، Redis، کلید محرمانه، میزبان مجاز و SMTP پیکربندی‌شده fail-closed هستند. پیش از استفاده واقعی، HTTPS، دامنه، backup/restore، پایش خطا، کنترل دسترسی، سیاست نگهداری داده، آزمون بار و بررسی امنیت مستقل باید در محیط مقصد تکمیل شوند.
+
+جزئیات و گیت‌های پذیرش در [راهنمای پذیرش انتشار](RELEASE_GATE_FA.md)، [راهنمای امنیت](README_SECURITY_FA.md) و [راهنمای استقرار رایگان/محلی](DEPLOYMENT_FREE_FA.md) آمده است.
+
+## محدوده محصول
+
+این نرم‌افزار سامانه مدیریت نوبت است؛ پرونده الکترونیک سلامت، ابزار تشخیص/تجویز یا سامانه پزشکی دارای گواهی انطباق نیست. تا زمان تکمیل گیت‌های Production از اطلاعات واقعی بیمار در محیط آزمایشی یا دموی عمومی استفاده نکنید.
+
+## API
+
+| Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/doctors/` | List active doctors |
-| GET | `/api/slots/?doctor=ID` | Retrieve available slots |
-| POST | `/api/book/` | Create an appointment booking |
-
-### Example booking request
-
-```json
-{
-  "slot": 1,
-  "name": "Sample Patient",
-  "phone": "09120000000",
-  "visit": "video"
-}
-```
-
-Supported visit types:
-
-- `inperson`
-- `video`
-- `text`
-
-The booking endpoint requires a valid CSRF token.
-
-## Testing | تست‌ها
-
-Run the Django test suite:
-
-```bash
-python manage.py test
-```
-
-Booking tests cover:
-
-- Duplicate booking prevention
-- Reusing a slot after cancellation
-- Phone number validation
-- Rejection of past appointment slots
-
-## Security | امنیت
-
-- Sensitive environment files must never be committed.
-- Database files and private patient data must remain excluded from version control.
-- Use a secure `DJANGO_SECRET_KEY`.
-- Disable debug mode in production.
-- Configure allowed hosts correctly.
-- Use HTTPS and a production-ready database before real-world deployment.
-
-## Project Status | وضعیت پروژه
-
-This repository is a demonstration and portfolio project. It is not a certified medical system or a production-ready patient record platform.
-
-این پروژه در حال حاضر یک نمونه نرم‌افزاری و پروژه پورتفولیو است و به‌تنهایی یک سامانه پزشکی تأییدشده یا پرونده الکترونیک سلامت محسوب نمی‌شود.
-
-## Language | زبان
-
-The current application interface is Persian (RTL).
-
-این README به دو زبان فارسی و انگلیسی نوشته شده است؛ رابط فعلی خود برنامه فارسی است.
+| GET | `/api/doctors/` | فهرست پزشکان فعال |
+| GET | `/api/slots/?doctor=ID` | ظرفیت‌های آزاد ۱۴ روز آینده |
+| POST | `/api/book/` | ثبت نوبت با CSRF |
+| GET | `/appointment/manage/<token>/` | پیگیری محرمانه نوبت |
+| POST | `/appointment/manage/<token>/action/` | لغو یا تغییر نوبت |
+| GET | `/staff/` | پنل کارکنان |
+| GET | `/reports/appointments.csv` | گزارش CSV با مجوز |
 
 ## License
 
-No open-source license has been assigned to this repository. All rights are reserved unless a license is added.
+No open-source license has been assigned. All rights are reserved unless a license is added.
