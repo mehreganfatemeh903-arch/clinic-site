@@ -95,7 +95,7 @@ def run_browser_acceptance(doctor_id, weekday):
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
             doctors_response = page.request.get(BASE_URL + "/api/doctors/")
             print(f"Doctors API HTTP {doctors_response.status}: {doctors_response.text()}", flush=True)
-            static_response = page.request.get(BASE_URL + "/static/booking/app.js?v=20261225")
+            static_response = page.request.get(BASE_URL + "/static/booking/app.js?v=20261225-bookingflow2")
             scripts = page.locator("script[src]").evaluate_all("(nodes) => nodes.map(n => n.src)")
             print(f"Booking JS HTTP {static_response.status}; bytes={len(static_response.body())}; scripts={scripts}", flush=True)
             page.locator("#doctor-showcase .doctor-card").first.wait_for(timeout=12000)
@@ -116,13 +116,16 @@ def run_browser_acceptance(doctor_id, weekday):
             page.locator("#theme-toggle").click()
 
             page.set_viewport_size({"width": 1280, "height": 900})
-            page.locator("#stage .doc").first.click()
-            page.get_by_text("پزشک Browser Acceptance Doctor انتخاب شده است؛ برای دیدن زمان‌های قابل رزرو، شیوه ویزیت را انتخاب کنید.").wait_for()
+            doctor_card = page.locator("#doctor-showcase .doctor-card").first
+            selected_doctor_name = doctor_card.locator(".doctor-meta h3").inner_text()
+            doctor_card.locator("button.doctor-action").click()
+            page.get_by_text(
+                f"پزشک {selected_doctor_name} انتخاب شده است؛ برای دیدن زمان‌های قابل رزرو، شیوه ویزیت را انتخاب کنید."
+            ).wait_for()
             page.get_by_role("button", name="ویزیت حضوری").wait_for()
             page.get_by_role("button", name="درخواست مشاوره تصویری").wait_for()
             page.get_by_role("button", name="درخواست مشاوره متنی").wait_for()
-            page.locator("#next").click()
-            page.locator("#stage .row button").first.click()
+            page.get_by_role("button", name="ویزیت حضوری").click()
             page.locator("#next").click()
             page.locator("#stage .row").first.locator("button").first.click()
             page.locator("#stage .row").nth(1).locator("button").first.click()
