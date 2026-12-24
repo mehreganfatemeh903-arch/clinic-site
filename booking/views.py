@@ -401,6 +401,23 @@ def staff_schedule(request):
                 message = "مرخصی ثبت شد."
                 if affected:
                     message += f" هشدار: {affected} نوبت فعال در این بازه وجود دارد و باید جداگانه تعیین تکلیف شوند."
+            elif action == "cancel_timeoff":
+                with transaction.atomic():
+                    timeoff = DoctorTimeOff.objects.select_related("doctor").get(
+                        pk=int(request.POST.get("timeoff", ""))
+                    )
+                    Doctor.objects.select_for_update().get(pk=timeoff.doctor_id)
+                    timeoff = DoctorTimeOff.objects.get(pk=timeoff.pk)
+                    AuditEvent.objects.create(
+                        action="timeoff_cancelled",
+                        actor_label=request.user.get_username()[:100],
+                        details={
+                            "doctor_id": timeoff.doctor_id, "timeoff_id": timeoff.id,
+                            "start": timeoff.start.isoformat(), "end": timeoff.end.isoformat(),
+                        },
+                    )
+                    timeoff.delete()
+                message = "مرخصی لغو شد؛ ظرفیت‌ها دوباره با قواعد برنامه و رزرو بررسی می‌شوند."
             else:
                 message = "درخواست نامعتبر است."
                 status = 400
