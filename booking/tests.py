@@ -93,6 +93,25 @@ class BookingTests(TestCase):
         with self.assertRaises(ValidationError):
             book(slot, "x", "09120000000", "video")
 
+    def test_model_rejects_overlapping_active_schedule_for_admin_forms(self):
+        local_day = timezone.localtime(timezone.now() + timedelta(days=5))
+        DoctorSchedule.objects.create(
+            doctor=self.doctor,
+            weekday=local_day.weekday(),
+            start_time=local_day.replace(hour=9, minute=0).time(),
+            end_time=local_day.replace(hour=11, minute=0).time(),
+            slot_minutes=30,
+        )
+        overlapping = DoctorSchedule(
+            doctor=self.doctor,
+            weekday=local_day.weekday(),
+            start_time=local_day.replace(hour=10, minute=0).time(),
+            end_time=local_day.replace(hour=12, minute=0).time(),
+            slot_minutes=30,
+        )
+        with self.assertRaises(ValidationError):
+            overlapping.full_clean()
+
     def test_partial_time_off_overlap_blocks_legacy_thirty_minute_slot(self):
         local_start = timezone.localtime(timezone.now() + timedelta(days=5)).replace(
             hour=9, minute=0, second=0, microsecond=0
