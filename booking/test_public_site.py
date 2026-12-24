@@ -9,6 +9,7 @@ class PublicExperienceTests(TestCase):
         for required_id in ("spec", "doctor-search", "doctor-showcase", "bar", "stage", "msg", "sum", "back", "next", "fast"):
             self.assertIn(f'id="{required_id}"', html)
         self.assertIn('id="smart-guide-form"', html)
+        self.assertIn('data-payment-test-mode="false"', html)
         self.assertIn('id="smart-guide-answer"', html)
         self.assertIn('name="robots" content="index,follow', html)
 
