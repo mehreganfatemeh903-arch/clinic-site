@@ -5,7 +5,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Appointment, Doctor, Slot, book
+from .models import Appointment, Doctor, DoctorSchedule, DoctorTimeOff, Slot, book
 
 
 class BookingTests(TestCase):
@@ -46,6 +46,51 @@ class BookingTests(TestCase):
         self.doctor.save(update_fields=["is_active"])
         with self.assertRaises(ValidationError):
             book(self.slot, "x", "09120000000", "video")
+
+    def test_configured_weekly_schedule_blocks_days_without_an_active_rule(self):
+        local_start = timezone.localtime(timezone.now() + timedelta(days=5)).replace(
+            hour=10, minute=0, second=0, microsecond=0
+        )
+        Slot.objects.filter(pk=self.slot.pk).delete()
+        slot = Slot.objects.create(doctor=self.doctor, start=local_start)
+        DoctorSchedule.objects.create(
+            doctor=self.doctor,
+            weekday=(local_start.weekday() + 1) % 7,
+            start_time=local_start.replace(hour=9, minute=0).time(),
+            end_time=local_start.replace(hour=12, minute=0).time(),
+            slot_minutes=30,
+        )
+        with self.assertRaises(ValidationError):
+            book(slot, "x", "09120000000", "video")
+
+    def test_slot_must_fit_completely_inside_weekly_schedule(self):
+        local_start = timezone.localtime(timezone.now() + timedelta(days=5)).replace(
+            hour=11, minute=45, second=0, microsecond=0
+        )
+        slot = Slot.objects.create(doctor=self.doctor, start=local_start)
+        DoctorSchedule.objects.create(
+            doctor=self.doctor,
+            weekday=local_start.weekday(),
+            start_time=local_start.replace(hour=9, minute=0).time(),
+            end_time=local_start.replace(hour=12, minute=0).time(),
+            slot_minutes=30,
+        )
+        with self.assertRaises(ValidationError):
+            book(slot, "x", "09120000000", "video")
+
+    def test_partial_time_off_overlap_blocks_legacy_thirty_minute_slot(self):
+        local_start = timezone.localtime(timezone.now() + timedelta(days=5)).replace(
+            hour=9, minute=0, second=0, microsecond=0
+        )
+        slot = Slot.objects.create(doctor=self.doctor, start=local_start)
+        DoctorTimeOff.objects.create(
+            doctor=self.doctor,
+            start=local_start + timedelta(minutes=15),
+            end=local_start + timedelta(minutes=45),
+            reason="partial overlap",
+        )
+        with self.assertRaises(ValidationError):
+            book(slot, "x", "09120000000", "video")
 
 
 class AppointmentManageSecurityTests(TestCase):
