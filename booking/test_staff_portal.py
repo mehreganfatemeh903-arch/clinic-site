@@ -117,6 +117,20 @@ class StaffPortalTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(DoctorSchedule.objects.filter(doctor=self.doctor).count(), 1)
 
+
+    def test_reception_can_reactivate_deactivated_schedule(self):
+        schedule = DoctorSchedule.objects.create(
+            doctor=self.doctor, weekday=0, start_time=time(9, 0),
+            end_time=time(12, 0), slot_minutes=30, is_active=False,
+        )
+        self.client.force_login(self.reception)
+        response = self.client.post("/staff/schedule/", {
+            "action": "activate_schedule", "schedule": schedule.id,
+        })
+        self.assertEqual(response.status_code, 200)
+        schedule.refresh_from_db()
+        self.assertTrue(schedule.is_active)
+
     def test_role_setup_is_repeatable(self):
         call_command("setup_clinic_roles")
         call_command("setup_clinic_roles")
