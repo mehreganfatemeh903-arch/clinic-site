@@ -292,6 +292,11 @@ def staff_schedule(request):
                 start_time = datetime.strptime(request.POST.get("start_time", ""), "%H:%M").time()
                 end_time = datetime.strptime(request.POST.get("end_time", ""), "%H:%M").time()
                 slot_minutes = int(request.POST.get("slot_minutes", "30"))
+                if DoctorSchedule.objects.filter(
+                    doctor=doctor, weekday=weekday, is_active=True,
+                    start_time__lt=end_time, end_time__gt=start_time,
+                ).exists():
+                    raise ValidationError("بازه برنامه با برنامه فعال دیگری هم‌پوشانی دارد.")
                 schedule = DoctorSchedule(
                     doctor=doctor, weekday=weekday, start_time=start_time,
                     end_time=end_time, slot_minutes=slot_minutes,
