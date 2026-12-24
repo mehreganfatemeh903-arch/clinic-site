@@ -292,7 +292,7 @@ class StaffPortalTests(TestCase):
         )
         schedule_response = self.client.get("/staff/schedule/")
         self.assertContains(schedule_response, "data-confirm=")
-        self.assertContains(schedule_response, "لغو مرخصی شود؟")
+        self.assertContains(schedule_response, "مرخصی لغو شود؟")
         self.assertContains(schedule_response, "staff.js")
 
         appointment_response = self.client.get(
