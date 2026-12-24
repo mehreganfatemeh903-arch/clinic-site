@@ -63,6 +63,10 @@ class StaffPortalTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertTrue(DoctorSchedule.objects.filter(doctor=self.doctor, weekday=0).exists())
+        self.assertTrue(AuditEvent.objects.filter(
+            action="schedule_created", actor_label="reception",
+            details__doctor_id=self.doctor.id,
+        ).exists())
 
     def test_reception_can_record_time_off_and_public_slots_are_blocked(self):
         self.client.force_login(self.reception)
@@ -82,6 +86,10 @@ class StaffPortalTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertTrue(DoctorTimeOff.objects.filter(doctor=self.doctor).exists())
+        self.assertTrue(AuditEvent.objects.filter(
+            action="timeoff_created", actor_label="reception",
+            details__doctor_id=self.doctor.id,
+        ).exists())
         public_slots = self.client.get(f"/api/slots/?doctor={self.doctor.id}").json()["slots"]
         self.assertNotIn(blocked_slot.id, [item["id"] for item in public_slots])
         booking = self.client.post("/api/book/", json.dumps({
