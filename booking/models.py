@@ -124,7 +124,7 @@ def book(slot, patient_name, phone, visit_type):
 # Local payment ledger. The test gateway never communicates with a bank.
 class Payment(models.Model):
     MODE_CHOICES = [("deposit", "بیعانه"), ("full", "پرداخت کامل")]
-    STATUS_CHOICES = [("pending", "در انتظار پرداخت"), ("paid", "پرداخت موفق"), ("failed", "ناموفق")]
+    STATUS_CHOICES = [("pending", "در انتظار پرداخت"), ("paid", "پرداخت تأییدشده"), ("failed", "ناموفق")]
     appointment = models.ForeignKey(Appointment, on_delete=models.PROTECT, related_name="payments")
     reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     mode = models.CharField(max_length=10, choices=MODE_CHOICES)
