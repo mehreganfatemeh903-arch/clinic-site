@@ -441,7 +441,7 @@ def staff_appointment_manage(request, appointment_id):
                     message = "نوبت با موفقیت لغو شد."
                 elif action == "reschedule":
                     try:
-                        target = Slot.objects.select_for_update().select_related("doctor").get(
+                        target = Slot.objects.select_related("doctor").get(
                             pk=int(request.POST.get("slot", "")),
                             doctor_id=appointment.slot.doctor_id,
                             doctor__is_active=True,
