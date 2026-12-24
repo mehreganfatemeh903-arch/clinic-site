@@ -291,88 +291,97 @@ def staff_schedule(request):
         action = request.POST.get("action", "")
         try:
             if action == "add_schedule":
-                doctor = Doctor.objects.get(pk=int(request.POST.get("doctor", "")), is_active=True)
-                weekday = int(request.POST.get("weekday", ""))
-                start_time = datetime.strptime(request.POST.get("start_time", ""), "%H:%M").time()
-                end_time = datetime.strptime(request.POST.get("end_time", ""), "%H:%M").time()
-                slot_minutes = int(request.POST.get("slot_minutes", "30"))
-                if DoctorSchedule.objects.filter(
-                    doctor=doctor, weekday=weekday, is_active=True,
-                    start_time__lt=end_time, end_time__gt=start_time,
-                ).exists():
-                    raise ValidationError("بازه برنامه با برنامه فعال دیگری هم‌پوشانی دارد.")
-                schedule = DoctorSchedule(
-                    doctor=doctor, weekday=weekday, start_time=start_time,
-                    end_time=end_time, slot_minutes=slot_minutes,
-                )
-                schedule.full_clean()
-                schedule.save()
-                AuditEvent.objects.create(
-                    action="schedule_created",
-                    actor_label=request.user.get_username()[:100],
-                    details={
-                        "doctor_id": doctor.id, "schedule_id": schedule.id,
-                        "weekday": weekday, "start_time": start_time.isoformat(),
-                        "end_time": end_time.isoformat(), "slot_minutes": slot_minutes,
-                    },
-                )
+                with transaction.atomic():
+                    doctor = Doctor.objects.select_for_update().get(
+                        pk=int(request.POST.get("doctor", "")), is_active=True
+                    )
+                    weekday = int(request.POST.get("weekday", ""))
+                    start_time = datetime.strptime(request.POST.get("start_time", ""), "%H:%M").time()
+                    end_time = datetime.strptime(request.POST.get("end_time", ""), "%H:%M").time()
+                    slot_minutes = int(request.POST.get("slot_minutes", "30"))
+                    if DoctorSchedule.objects.filter(
+                        doctor=doctor, weekday=weekday, is_active=True,
+                        start_time__lt=end_time, end_time__gt=start_time,
+                    ).exists():
+                        raise ValidationError("بازه برنامه با برنامه فعال دیگری هم‌پوشانی دارد.")
+                    schedule = DoctorSchedule(
+                        doctor=doctor, weekday=weekday, start_time=start_time,
+                        end_time=end_time, slot_minutes=slot_minutes,
+                    )
+                    schedule.full_clean()
+                    schedule.save()
+                    AuditEvent.objects.create(
+                        action="schedule_created",
+                        actor_label=request.user.get_username()[:100],
+                        details={
+                            "doctor_id": doctor.id, "schedule_id": schedule.id,
+                            "weekday": weekday, "start_time": start_time.isoformat(),
+                            "end_time": end_time.isoformat(), "slot_minutes": slot_minutes,
+                        },
+                    )
                 message = "برنامه هفتگی پزشک با موفقیت ثبت شد."
             elif action in {"deactivate_schedule", "activate_schedule"}:
-                schedule = DoctorSchedule.objects.select_related("doctor").get(
-                    pk=int(request.POST.get("schedule", "")), doctor__is_active=True
-                )
-                if action == "activate_schedule" and DoctorSchedule.objects.filter(
-                    doctor=schedule.doctor, weekday=schedule.weekday, is_active=True,
-                    start_time__lt=schedule.end_time, end_time__gt=schedule.start_time,
-                ).exclude(pk=schedule.pk).exists():
-                    raise ValidationError("این برنامه با یک برنامه فعال دیگر هم‌پوشانی دارد و قابل فعال‌سازی نیست.")
-                schedule.is_active = action == "activate_schedule"
-                schedule.save(update_fields=["is_active"])
-                AuditEvent.objects.create(
-                    action="schedule_activated" if schedule.is_active else "schedule_deactivated",
-                    actor_label=request.user.get_username()[:100],
-                    details={"doctor_id": schedule.doctor_id, "schedule_id": schedule.id},
-                )
+                with transaction.atomic():
+                    schedule = DoctorSchedule.objects.select_related("doctor").get(
+                        pk=int(request.POST.get("schedule", "")), doctor__is_active=True
+                    )
+                    Doctor.objects.select_for_update().get(pk=schedule.doctor_id)
+                    schedule = DoctorSchedule.objects.get(pk=schedule.pk)
+                    if action == "activate_schedule" and DoctorSchedule.objects.filter(
+                        doctor=schedule.doctor, weekday=schedule.weekday, is_active=True,
+                        start_time__lt=schedule.end_time, end_time__gt=schedule.start_time,
+                    ).exclude(pk=schedule.pk).exists():
+                        raise ValidationError("این برنامه با یک برنامه فعال دیگر هم‌پوشانی دارد و قابل فعال‌سازی نیست.")
+                    schedule.is_active = action == "activate_schedule"
+                    schedule.save(update_fields=["is_active"])
+                    AuditEvent.objects.create(
+                        action="schedule_activated" if schedule.is_active else "schedule_deactivated",
+                        actor_label=request.user.get_username()[:100],
+                        details={"doctor_id": schedule.doctor_id, "schedule_id": schedule.id},
+                    )
                 message = (
                     "برنامه دوباره فعال شد."
                     if schedule.is_active
                     else "برنامه غیرفعال شد؛ ظرفیت‌های قبلی این روز/بازه نیز دیگر برای رزرو عمومی نمایش داده نمی‌شوند."
                 )
             elif action == "add_timeoff":
-                doctor = Doctor.objects.get(pk=int(request.POST.get("doctor", "")), is_active=True)
-                start = datetime.fromisoformat(request.POST.get("start", ""))
-                end = datetime.fromisoformat(request.POST.get("end", ""))
-                if timezone.is_naive(start):
-                    start = timezone.make_aware(start, timezone.get_current_timezone())
-                if timezone.is_naive(end):
-                    end = timezone.make_aware(end, timezone.get_current_timezone())
-                timeoff = DoctorTimeOff(
-                    doctor=doctor, start=start, end=end,
-                    reason=request.POST.get("reason", "").strip()[:200],
-                )
-                timeoff.full_clean()
-                timeoff.save()
-                AuditEvent.objects.create(
-                    action="timeoff_created",
-                    actor_label=request.user.get_username()[:100],
-                    details={
-                        "doctor_id": doctor.id, "timeoff_id": timeoff.id,
-                        "start": timeoff.start.isoformat(), "end": timeoff.end.isoformat(),
-                    },
-                )
-                affected = 0
-                existing = Appointment.objects.filter(
-                    slot__doctor=doctor, cancelled=False,
-                ).select_related("slot")
-                for booked in existing:
-                    local_start = timezone.localtime(booked.slot.start)
-                    rule = DoctorSchedule.objects.filter(
-                        doctor=doctor, weekday=local_start.weekday(),
-                        start_time__lte=local_start.time(), end_time__gt=local_start.time(),
-                    ).order_by("start_time").first()
-                    slot_end = booked.slot.start + timedelta(minutes=rule.slot_minutes if rule else 30)
-                    if booked.slot.start < end and slot_end > start:
-                        affected += 1
+                with transaction.atomic():
+                    doctor = Doctor.objects.select_for_update().get(
+                        pk=int(request.POST.get("doctor", "")), is_active=True
+                    )
+                    start = datetime.fromisoformat(request.POST.get("start", ""))
+                    end = datetime.fromisoformat(request.POST.get("end", ""))
+                    if timezone.is_naive(start):
+                        start = timezone.make_aware(start, timezone.get_current_timezone())
+                    if timezone.is_naive(end):
+                        end = timezone.make_aware(end, timezone.get_current_timezone())
+                    timeoff = DoctorTimeOff(
+                        doctor=doctor, start=start, end=end,
+                        reason=request.POST.get("reason", "").strip()[:200],
+                    )
+                    timeoff.full_clean()
+                    timeoff.save()
+                    AuditEvent.objects.create(
+                        action="timeoff_created",
+                        actor_label=request.user.get_username()[:100],
+                        details={
+                            "doctor_id": doctor.id, "timeoff_id": timeoff.id,
+                            "start": timeoff.start.isoformat(), "end": timeoff.end.isoformat(),
+                        },
+                    )
+                    affected = 0
+                    existing = Appointment.objects.filter(
+                        slot__doctor=doctor, cancelled=False,
+                    ).select_related("slot")
+                    for booked in existing:
+                        local_start = timezone.localtime(booked.slot.start)
+                        rule = DoctorSchedule.objects.filter(
+                            doctor=doctor, weekday=local_start.weekday(),
+                            start_time__lte=local_start.time(), end_time__gt=local_start.time(),
+                        ).order_by("start_time").first()
+                        slot_end = booked.slot.start + timedelta(minutes=rule.slot_minutes if rule else 30)
+                        if booked.slot.start < end and slot_end > start:
+                            affected += 1
                 message = "مرخصی ثبت شد."
                 if affected:
                     message += f" هشدار: {affected} نوبت فعال در این بازه وجود دارد و باید جداگانه تعیین تکلیف شوند."
