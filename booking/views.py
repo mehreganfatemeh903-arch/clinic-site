@@ -201,6 +201,7 @@ def appointment_manage_action(request, token):
                     pk=int(request.POST.get("slot", "")), doctor=appointment.slot.doctor,
                     start__gt=timezone.now(), doctor__is_active=True,
                 )
+                Doctor.objects.select_for_update().get(pk=target.doctor_id)
                 validate_public_slot(target)
             except (ValueError, TypeError, Slot.DoesNotExist, ValidationError):
                 return JsonResponse({"error": "invalid_slot"}, status=400)
@@ -444,6 +445,7 @@ def staff_appointment_manage(request, appointment_id):
                             doctor_id=appointment.slot.doctor_id,
                             doctor__is_active=True,
                         )
+                        Doctor.objects.select_for_update().get(pk=target.doctor_id)
                         validate_public_slot(target)
                     except (ValueError, TypeError, Slot.DoesNotExist, ValidationError):
                         target = None
