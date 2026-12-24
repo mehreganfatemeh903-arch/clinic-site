@@ -47,26 +47,43 @@ class Appointment(models.Model):
 
 
 def validate_public_slot(slot, now=None):
-    """Apply the public booking window and doctor eligibility to every patient-facing booking path."""
+    """Apply booking-window, weekly schedule, duration and time-off rules to every public booking path."""
     now = now or timezone.now()
     local_start = timezone.localtime(slot.start)
-    has_weekly_rules = DoctorSchedule.objects.filter(
-        doctor_id=slot.doctor_id, weekday=local_start.weekday()
-    ).exists()
-    active_rule = DoctorSchedule.objects.filter(
-        doctor_id=slot.doctor_id, weekday=local_start.weekday(), is_active=True,
-        start_time__lte=local_start.time(), end_time__gt=local_start.time(),
-    ).order_by("start_time").first()
-    matches_active_rule = not has_weekly_rules or active_rule is not None
-    slot_minutes = active_rule.slot_minutes if active_rule else 1
+    weekly_rules_exist = DoctorSchedule.objects.filter(doctor_id=slot.doctor_id).exists()
+    matching_rules = DoctorSchedule.objects.filter(
+        doctor_id=slot.doctor_id,
+        weekday=local_start.weekday(),
+        start_time__lte=local_start.time(),
+        end_time__gt=local_start.time(),
+    ).order_by("start_time")
+    active_rule = matching_rules.filter(is_active=True).first()
+    duration_rule = matching_rules.first()
+
+    # Legacy doctors without any weekly schedule retain their existing slot flow.
+    # Once a doctor has configured a weekly schedule, only explicitly active days
+    # and slots that fit completely inside an active interval may be booked.
+    if active_rule:
+        local_end = local_start + timedelta(minutes=active_rule.slot_minutes)
+        fits_schedule = local_end.date() == local_start.date() and local_end.time() <= active_rule.end_time
+    else:
+        fits_schedule = not weekly_rules_exist
+
+    # Use the configured slot duration even when its schedule is inactive so
+    # partial time-off overlaps cannot slip through. Legacy slots use 30 minutes.
+    slot_minutes = duration_rule.slot_minutes if duration_rule else 30
     is_time_off = DoctorTimeOff.objects.filter(
         doctor_id=slot.doctor_id,
         start__lt=slot.start + timedelta(minutes=slot_minutes),
         end__gt=slot.start,
     ).exists()
+
     if (
-        slot.start <= now or slot.start >= now + timedelta(days=14)
-        or not slot.doctor.is_active or is_time_off or not matches_active_rule
+        slot.start <= now
+        or slot.start >= now + timedelta(days=14)
+        or not slot.doctor.is_active
+        or is_time_off
+        or not fits_schedule
     ):
         raise ValidationError("This time cannot be booked.")
 
