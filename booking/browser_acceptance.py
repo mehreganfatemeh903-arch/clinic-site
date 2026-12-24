@@ -87,9 +87,14 @@ def run_browser_acceptance(doctor_id, weekday):
         browser = playwright.chromium.launch(headless=True)
         try:
             page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.on("pageerror", lambda error: print(f"Browser page error: {error}", flush=True))
+            page.on("console", lambda message: print(f"Browser console {message.type}: {message.text}", flush=True) if message.type == "error" else None)
+            page.on("requestfailed", lambda request: print(f"Browser request failed: {request.url} — {request.failure}", flush=True))
             response = page.goto(BASE_URL + "/")
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
-            page.locator("#doctor-showcase .doctor-card").first.wait_for()
+            doctors_response = page.request.get(BASE_URL + "/api/doctors/")
+            print(f"Doctors API HTTP {doctors_response.status}: {doctors_response.text()}", flush=True)
+            page.locator("#doctor-showcase .doctor-card").first.wait_for(timeout=12000)
             page.wait_for_function(
                 "() => document.querySelector('#theme-toggle')?.getAttribute('aria-label') === 'فعال‌سازی حالت تاریک'"
             )
@@ -169,6 +174,7 @@ def run_browser_acceptance(doctor_id, weekday):
 
 def main():
     doctor_id, weekday = prepare_demo_database()
+    print(f"Active demo doctors before browser launch: {Doctor.objects.filter(is_active=True).count()}", flush=True)
     env = os.environ.copy()
     server = subprocess.Popen(
         [sys.executable, "manage.py", "runserver", "127.0.0.1:8765", "--noreload"],
