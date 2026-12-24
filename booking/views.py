@@ -183,8 +183,16 @@ def appointment_manage(request, token):
 def appointment_manage_action(request, token):
     action = request.POST.get("action")
     with transaction.atomic():
+        appointment_id = get_object_or_404(
+            Appointment.objects.only("pk"), manage_token=token
+        ).pk
+        # Keep payment -> appointment lock order consistent with payment processing.
+        list(Payment.objects.select_for_update().filter(
+            appointment_id=appointment_id
+        ).order_by("pk"))
         appointment = get_object_or_404(
-            Appointment.objects.select_for_update().select_related("slot", "slot__doctor"), manage_token=token
+            Appointment.objects.select_for_update().select_related("slot", "slot__doctor"),
+            pk=appointment_id,
         )
         if appointment.cancelled:
             return JsonResponse({"error": "appointment_already_cancelled"}, status=409)
@@ -193,6 +201,13 @@ def appointment_manage_action(request, token):
         if action == "cancel":
             appointment.cancelled = True
             appointment.save(update_fields=["cancelled"])
+            for payment in appointment.payments.filter(status="pending"):
+                payment.status = "failed"
+                payment.save(update_fields=["status"])
+                AuditEvent.objects.create(
+                    action="payment_failed", appointment=appointment, payment=payment,
+                    actor_label="patient", details={"source": "patient_cancellation"},
+                )
             AuditEvent.objects.create(action="booking_cancelled", appointment=appointment, actor_label="patient")
             response = JsonResponse({"ok": True, "status": "cancelled"})
         elif action == "reschedule":
@@ -211,21 +226,20 @@ def appointment_manage_action(request, token):
             old_slot_id = appointment.slot_id
             appointment.slot = target
             try:
-                # The database uniqueness constraint is the final arbiter if a
-                # public booking races this reschedule after the availability check.
                 with transaction.atomic():
                     appointment.save(update_fields=["slot"])
             except IntegrityError:
                 return JsonResponse({"error": "slot_taken"}, status=409)
-            AuditEvent.objects.create(action="booking_rescheduled", appointment=appointment, actor_label="patient",
-                details={"old_slot_id": old_slot_id, "new_slot_id": target.id})
+            AuditEvent.objects.create(
+                action="booking_rescheduled", appointment=appointment, actor_label="patient",
+                details={"old_slot_id": old_slot_id, "new_slot_id": target.id},
+            )
             response = JsonResponse({"ok": True, "status": "rescheduled"})
         else:
             return JsonResponse({"error": "invalid_action"}, status=400)
     response["Referrer-Policy"] = "no-referrer"
     response["Cache-Control"] = "no-store"
     return response
-
 
 def _staff_role(user):
     if user.is_superuser:
