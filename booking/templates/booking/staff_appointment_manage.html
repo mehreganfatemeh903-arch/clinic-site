@@ -1,0 +1,26 @@
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl" style="--brand-900: {{ brand.primary }}; --sand-500: {{ brand.accent }}; --font-sans: {{ brand.font_family }};">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="{{ brand.primary }}"><title>مدیریت نوبت | {{ brand.name }}</title><link rel="stylesheet" href="{% static 'booking/app.css' %}?v=20261225"></head>
+<body><main class="w staff-shell"><section class="card">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">{% if brand.logo %}<img src="{% static brand.logo %}" alt="">{% else %}<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M9 36 21.4 10.8c1.1-2.2 4.1-2.2 5.2 0L39 36" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16 25.5h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20.5 35.5c.7-4 2-6 3.5-6s2.8 2 3.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="24" cy="16" r="2.2" fill="currentColor"/></svg>{% endif %}</span><span class="brand-copy"><strong>{{ brand.name }}</strong><small>فضای کاری کارکنان</small></span></a>
+<span class="eyebrow" style="margin-top:28px">APPOINTMENT OPERATIONS</span><h1>مدیریت نوبت</h1>
+{% if message %}<p class="notice" role="status" aria-live="polite">{{ message }}</p>{% endif %}
+<div class="appointment-facts">
+<div><span>مراجعه‌کننده</span><strong>{{ appointment.patient_name }}</strong></div>
+<div><span>شماره تماس</span><strong>{{ appointment.phone }}</strong></div>
+<div><span>پزشک</span><strong>{{ appointment.slot.doctor.name }}</strong></div>
+<div><span>زمان</span><strong>{{ appointment.slot.start|date:"Y/m/d H:i" }}</strong></div>
+<div><span>نوع ویزیت</span><strong>{{ appointment.get_visit_type_display }}</strong></div>
+<div><span>وضعیت</span><strong>{% if appointment.cancelled %}لغو شده{% elif has_paid %}پرداخت‌شده{% else %}در انتظار پرداخت{% endif %}</strong></div>
+</div>
+{% if appointment.cancelled %}<p class="notice notice-danger">این نوبت لغو شده است.</p>
+{% elif has_paid %}<p class="notice">برای نوبت پرداخت‌شده، ابتدا فرایند بازپرداخت و تعیین تکلیف مالی باید خارج از این نسخه انجام شود؛ سامانه اجازه لغو یا تغییر مستقیم نمی‌دهد.</p>
+{% else %}
+{% if pending_payment %}<section class="staff-section"><h2>ثبت تأیید پرداخت دستی</h2><p>این نسخه درگاه بانکی ندارد. فقط پس از مشاهده و تطبیق مبلغ و رسید خارج از سامانه، پرداخت را تأیید کنید.</p><p>مبلغ در انتظار: <strong>{{ pending_payment.amount|floatformat:0 }} ریال</strong> — {{ pending_payment.get_mode_display }}</p><form method="post" data-confirm="تأیید پرداخت فقط پس از تطبیق مبلغ و رسید خارج از سامانه مجاز است. آیا بررسی را انجام داده‌اید؟">{% csrf_token %}<input type="hidden" name="action" value="confirm_manual_payment"><label><input type="checkbox" name="verified" value="yes" required> رسید و مبلغ را بررسی و تأیید کرده‌ام.</label><button class="btn pri" type="submit">ثبت پرداخت تأییدشده</button></form></section>{% endif %}
+<section class="staff-section"><h2>تغییر زمان</h2>
+<form method="post" data-confirm="زمان نوبت به ظرفیت انتخاب‌شده منتقل شود؟">{% csrf_token %}<input type="hidden" name="action" value="reschedule"><label for="slot">ظرفیت جدید برای همین پزشک</label><select id="slot" name="slot" required>{% for slot in available_slots %}<option value="{{ slot.id }}">{{ slot.start|date:"Y/m/d H:i" }}</option>{% empty %}<option value="">ظرفیت آزادی وجود ندارد</option>{% endfor %}</select><button class="btn pri" type="submit" {% if not available_slots %}disabled{% endif %}>ثبت زمان جدید</button></form></section>
+<section class="staff-section"><h2>لغو نوبت</h2><p>لغو، ظرفیت را برای رزرو مجدد آزاد می‌کند و در سابقه عملیاتی ثبت می‌شود.</p><form method="post" data-confirm="از لغو این نوبت اطمینان دارید؟ ظرفیت آزاد می‌شود و پرداخت در انتظار نیز ناموفق خواهد شد.">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="btn" type="submit">لغو نوبت</button></form></section>
+{% endif %}
+<div class="staff-links"><a class="btn" href="{% url 'staff_dashboard' %}">بازگشت به پنل</a><a class="btn" href="/">بازگشت به سایت</a></div>
+</section></main><script src="{% static 'booking/staff.js' %}?v=20261225" defer></script></body></html>
