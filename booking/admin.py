@@ -17,7 +17,7 @@ class DoctorAdmin(admin.ModelAdmin):
         if change and old_active != obj.is_active:
             AuditEvent.objects.create(
                 action="doctor_status_changed",
-                actor_label=request.user.get_username(),
+                actor_label=request.user.get_username()[:100],
                 details={"doctor_id": obj.id, "old_active": old_active, "new_active": obj.is_active},
             )
 
