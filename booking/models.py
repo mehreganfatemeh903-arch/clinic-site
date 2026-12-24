@@ -53,12 +53,16 @@ def validate_public_slot(slot, now=None):
     has_weekly_rules = DoctorSchedule.objects.filter(
         doctor_id=slot.doctor_id, weekday=local_start.weekday()
     ).exists()
-    matches_active_rule = not has_weekly_rules or DoctorSchedule.objects.filter(
+    active_rule = DoctorSchedule.objects.filter(
         doctor_id=slot.doctor_id, weekday=local_start.weekday(), is_active=True,
         start_time__lte=local_start.time(), end_time__gt=local_start.time(),
-    ).exists()
+    ).order_by("start_time").first()
+    matches_active_rule = not has_weekly_rules or active_rule is not None
+    slot_minutes = active_rule.slot_minutes if active_rule else 1
     is_time_off = DoctorTimeOff.objects.filter(
-        doctor_id=slot.doctor_id, start__lte=slot.start, end__gt=slot.start
+        doctor_id=slot.doctor_id,
+        start__lt=slot.start + timedelta(minutes=slot_minutes),
+        end__gt=slot.start,
     ).exists()
     if (
         slot.start <= now or slot.start >= now + timedelta(days=14)
