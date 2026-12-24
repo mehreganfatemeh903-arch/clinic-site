@@ -99,11 +99,18 @@ function draw() {
     field.append(i); st.append(field);
   });
   if (step === 3) {
-    const label = el("label", "روش پرداخت", "payment-label");
-    const select = el("select", "", "payment-mode"); select.id = "payment-mode"; label.htmlFor = "payment-mode";
-    [["deposit", "پرداخت بیعانه"], ["full", "پرداخت کامل"]].forEach(([v, t]) => { const o = el("option", t); o.value = v; select.append(o); });
-    select.value = S.payment_mode || "full"; select.onchange = () => { S.payment_mode = select.value; };
-    st.append(label, select);
+    const testMode = document.querySelector(".booking-card")?.dataset.paymentTestMode === "true";
+    if (testMode) {
+      const label = el("label", "روش پرداخت آزمایشی", "payment-label");
+      const select = el("select", "", "payment-mode"); select.id = "payment-mode"; label.htmlFor = "payment-mode";
+      [["deposit", "شبیه‌سازی بیعانه"], ["full", "شبیه‌سازی پرداخت کامل"]].forEach(([v, t]) => { const o = el("option", t); o.value = v; select.append(o); });
+      select.value = S.payment_mode || "full"; select.onchange = () => { S.payment_mode = select.value; };
+      st.append(label, select);
+      st.append(el("p", "این محیط فقط پرداخت را شبیه‌سازی می‌کند؛ هیچ وجهی دریافت یا منتقل نمی‌شود.", "payment-test-note"));
+    } else {
+      S.payment_mode = "full";
+      st.append(el("p", "درگاه بانکی به این نسخه متصل نیست. ثبت درخواست، پرداخت انجام نمی‌دهد؛ وضعیت مالی تا بررسی رسید خارج از سامانه و تأیید دستی کارکنان در حالت انتظار می‌ماند.", "payment-offline-note"));
+    }
   }
   const d = docById(S.doc), ty = TYPES.find((t) => t[0] === S.type);
   $("sum").replaceChildren(...[["\u067e\u0632\u0634\u06a9", d && d.name], ["\u0646\u0648\u0639", ty && ty[1]], ["\u0631\u0648\u0632", S.day && dayLabel(S.day)], ["\u0633\u0627\u0639\u062a", S.time && fa(S.time)]]
