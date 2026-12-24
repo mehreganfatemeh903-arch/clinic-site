@@ -1,6 +1,8 @@
 import json
 from datetime import timedelta
 from django.core.cache import cache
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 from .models import Doctor, Slot, Appointment, Payment
@@ -11,6 +13,15 @@ class RequestSecurityTests(TestCase):
         cache.clear()
         self.doctor = Doctor.objects.create(name="Security Test", specialty="General")
         self.slot = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=1))
+
+    def test_staff_password_policy_rejects_common_and_numeric_passwords(self):
+        for password in ("password", "123456789012"):
+            with self.subTest(password=password):
+                with self.assertRaises(ValidationError):
+                    validate_password(password)
+
+    def test_staff_password_policy_accepts_a_long_unique_password(self):
+        validate_password("A-long-unique-phrase!2026")
 
     def test_security_headers_are_present(self):
         response = self.client.get("/")
