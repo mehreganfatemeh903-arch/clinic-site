@@ -12,7 +12,7 @@ class DoctorAdmin(admin.ModelAdmin):
         return False
 
     def save_model(self, request, obj, form, change):
-        old_active = Doctor.objects.get(pk=obj.pk).is_active if change else None
+        old_active = Doctor.objects.select_for_update().get(pk=obj.pk).is_active if change else None
         super().save_model(request, obj, form, change)
         if change and old_active != obj.is_active:
             AuditEvent.objects.create(
