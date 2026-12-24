@@ -363,6 +363,93 @@ def staff_schedule(request):
 
 
 @login_required
+@never_cache
+def staff_appointment_manage(request, appointment_id):
+    role = _staff_role(request.user)
+    if role not in {"admin", "reception"}:
+        return HttpResponseForbidden("شما مجوز مدیریت نوبت‌ها را ندارید.")
+
+    message = ""
+    status = 200
+    if request.method == "POST":
+        with transaction.atomic():
+            appointment = get_object_or_404(
+                Appointment.objects.select_for_update().select_related("slot", "slot__doctor"),
+                pk=appointment_id,
+            )
+            if appointment.cancelled:
+                message, status = "این نوبت قبلاً لغو شده است.", 409
+            elif appointment.payments.filter(status="paid").exists():
+                message, status = "این نوبت پرداخت‌شده است؛ تغییر یا لغو باید پس از تعیین تکلیف بازپرداخت انجام شود.", 409
+            else:
+                action = request.POST.get("action", "")
+                if action == "cancel":
+                    appointment.cancelled = True
+                    appointment.save(update_fields=["cancelled"])
+                    AuditEvent.objects.create(
+                        action="booking_cancelled", appointment=appointment,
+                        actor_label=request.user.get_username(),
+                        details={"source": "staff_portal"},
+                    )
+                    message = "نوبت با موفقیت لغو شد."
+                elif action == "reschedule":
+                    try:
+                        target = Slot.objects.select_for_update().select_related("doctor").get(
+                            pk=int(request.POST.get("slot", "")),
+                            doctor_id=appointment.slot.doctor_id,
+                            doctor__is_active=True,
+                        )
+                        validate_public_slot(target)
+                    except (ValueError, TypeError, Slot.DoesNotExist, ValidationError):
+                        target = None
+                        message, status = "زمان انتخاب‌شده معتبر نیست.", 400
+                    if target is not None:
+                        if Appointment.objects.filter(slot=target, cancelled=False).exclude(pk=appointment.pk).exists():
+                            message, status = "این ظرفیت هم‌اکنون رزرو شده است.", 409
+                        else:
+                            old_slot_id = appointment.slot_id
+                            try:
+                                with transaction.atomic():
+                                    appointment.slot = target
+                                    appointment.save(update_fields=["slot"])
+                            except IntegrityError:
+                                message, status = "این ظرفیت هم‌زمان رزرو شده است؛ زمان دیگری انتخاب کنید.", 409
+                            else:
+                                AuditEvent.objects.create(
+                                    action="booking_rescheduled", appointment=appointment,
+                                    actor_label=request.user.get_username(),
+                                    details={"source": "staff_portal", "old_slot_id": old_slot_id, "new_slot_id": target.id},
+                                )
+                                message = "زمان نوبت با موفقیت تغییر کرد."
+                else:
+                    message, status = "درخواست نامعتبر است.", 400
+
+    appointment = get_object_or_404(
+        Appointment.objects.select_related("slot", "slot__doctor").prefetch_related("payments"),
+        pk=appointment_id,
+    )
+    has_paid = appointment.payments.filter(status="paid").exists()
+    candidates = Slot.objects.filter(
+        doctor=appointment.slot.doctor, doctor__is_active=True,
+        start__gt=timezone.now(), start__lt=timezone.now() + timedelta(days=14),
+    ).exclude(appointments__cancelled=False).order_by("start")
+    available_slots = []
+    if not appointment.cancelled and not has_paid:
+        for candidate in candidates:
+            try:
+                validate_public_slot(candidate)
+            except ValidationError:
+                continue
+            available_slots.append(candidate)
+            if len(available_slots) == 80:
+                break
+    return render(request, "booking/staff_appointment_manage.html", {
+        "appointment": appointment, "has_paid": has_paid,
+        "available_slots": available_slots, "message": message,
+    }, status=status)
+
+
+@login_required
 @permission_required("booking.view_appointment", raise_exception=True)
 @never_cache
 @require_GET
