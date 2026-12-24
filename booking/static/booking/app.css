@@ -358,3 +358,10 @@ button:disabled{opacity:.48;cursor:not-allowed}
   .header-cta{min-height:36px;padding-inline:7px;font-size:9px;gap:4px}
   .theme-toggle{width:34px;min-width:34px;height:34px;padding:4px}
 }
+
+/* Clear doctor-to-booking context and honest online consultation scope */
+#stage .booking-context-note{margin:0 0 14px;padding:12px 14px;background:#EAF0E9;border-inline-start:3px solid var(--brand-700);color:var(--brand-900);font-size:12px;line-height:2}
+#stage .booking-service-note{margin:14px 0 0;padding:11px 13px;background:#F1EDE3;border-inline-start:3px solid var(--sand-500);color:#4D5146;font-size:10px;line-height:2}
+#stage .row button{max-width:100%;white-space:normal;line-height:1.8}
+[data-theme="dark"] #stage .booking-context-note{background:#293A35;color:#E2EEE6}
+[data-theme="dark"] #stage .booking-service-note{background:#30362F;color:#E4DDCE}
