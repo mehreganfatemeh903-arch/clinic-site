@@ -66,11 +66,17 @@ class StaffPortalTests(TestCase):
         self.client.force_login(self.reception)
         start = timezone.localtime(timezone.now() + timedelta(days=4)).replace(hour=9, minute=0, second=0, microsecond=0)
         end = start + timedelta(hours=2)
+        DoctorSchedule.objects.create(
+            doctor=self.doctor, weekday=start.weekday(), start_time=time(9, 0),
+            end_time=time(12, 0), slot_minutes=30,
+        )
         blocked_slot = Slot.objects.create(doctor=self.doctor, start=start)
+        timeoff_start = start + timedelta(minutes=15)
+        timeoff_end = start + timedelta(minutes=45)
         response = self.client.post("/staff/schedule/", {
             "action": "add_timeoff", "doctor": self.doctor.id,
-            "start": start.strftime("%Y-%m-%dT%H:%M"),
-            "end": end.strftime("%Y-%m-%dT%H:%M"), "reason": "مرخصی آزمایشی",
+            "start": timeoff_start.strftime("%Y-%m-%dT%H:%M"),
+            "end": timeoff_end.strftime("%Y-%m-%dT%H:%M"), "reason": "مرخصی آزمایشی",
         })
         self.assertEqual(response.status_code, 200)
         self.assertTrue(DoctorTimeOff.objects.filter(doctor=self.doctor).exists())
