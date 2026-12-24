@@ -13,10 +13,12 @@ if not SECRET_KEY:
     if not DEBUG:
         raise RuntimeError("DJANGO_SECRET_KEY is required when DEBUG is disabled.")
     SECRET_KEY = "django-insecure-local-development-only"
+if not DEBUG and len(SECRET_KEY) < 50:
+    raise RuntimeError("Production DJANGO_SECRET_KEY must contain at least 50 characters.")
 
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost" if DEBUG else "").split(",") if h.strip()]
-if not DEBUG and not ALLOWED_HOSTS:
-    raise RuntimeError("DJANGO_ALLOWED_HOSTS must contain production hostnames.")
+if not DEBUG and (not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS):
+    raise RuntimeError("DJANGO_ALLOWED_HOSTS must contain explicit production hostnames; wildcards are forbidden.")
 
 INSTALLED_APPS = ["django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles", "booking"]
 
@@ -67,9 +69,9 @@ if PAYMENT_DEPOSIT_AMOUNT <= 0 or PAYMENT_FULL_AMOUNT <= 0:
 
 CSRF_TRUSTED_ORIGINS = [x.strip() for x in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if x.strip()]
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if env_bool("TRUST_PROXY_SSL", False) else None
-SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", not DEBUG)
-SESSION_COOKIE_SECURE = env_bool("SESSION_COOKIE_SECURE", not DEBUG)
-CSRF_COOKIE_SECURE = env_bool("CSRF_COOKIE_SECURE", not DEBUG)
+SECURE_SSL_REDIRECT = True if not DEBUG else env_bool("SECURE_SSL_REDIRECT", False)
+SESSION_COOKIE_SECURE = (not DEBUG) or env_bool("SESSION_COOKIE_SECURE", False)
+CSRF_COOKIE_SECURE = (not DEBUG) or env_bool("CSRF_COOKIE_SECURE", False)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
@@ -80,6 +82,8 @@ SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", "31536000" if not DEBUG else "0"))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", not DEBUG)
 SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", False)
+if not DEBUG and SECURE_HSTS_SECONDS < 1:
+    raise RuntimeError("Production requires HSTS to be enabled; use HTTPS for the entire hostname first.")
 
 if os.environ.get("REDIS_URL"):
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": os.environ["REDIS_URL"], "KEY_PREFIX": "clinic_site", "TIMEOUT": 300}}
@@ -96,8 +100,15 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-reply@example.invalid")
-if not DEBUG and EMAIL_BACKEND.endswith("smtp.EmailBackend") and (not EMAIL_HOST or not DEFAULT_FROM_EMAIL):
-    raise RuntimeError("Production SMTP requires EMAIL_HOST and DEFAULT_FROM_EMAIL.")
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise RuntimeError("Configure only one SMTP transport mode: TLS or SSL, not both.")
+if not DEBUG:
+    if EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend":
+        raise RuntimeError("Production requires the SMTP email backend; console email is development-only.")
+    if not EMAIL_HOST or not DEFAULT_FROM_EMAIL or DEFAULT_FROM_EMAIL.endswith(".invalid"):
+        raise RuntimeError("Production SMTP requires a real EMAIL_HOST and DEFAULT_FROM_EMAIL.")
+    if bool(EMAIL_HOST_USER) != bool(EMAIL_HOST_PASSWORD):
+        raise RuntimeError("Configure both EMAIL_HOST_USER and EMAIL_HOST_PASSWORD, or neither.")
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 1_048_576
 FILE_UPLOAD_MAX_MEMORY_SIZE = 1_048_576
