@@ -117,6 +117,10 @@ def run_browser_acceptance(doctor_id, weekday):
 
             page.set_viewport_size({"width": 1280, "height": 900})
             page.locator("#stage .doc").first.click()
+            page.get_by_text("پزشک Browser Acceptance Doctor انتخاب شده است؛ برای دیدن زمان‌های قابل رزرو، شیوه ویزیت را انتخاب کنید.").wait_for()
+            page.get_by_role("button", name="ویزیت حضوری").wait_for()
+            page.get_by_role("button", name="درخواست مشاوره تصویری").wait_for()
+            page.get_by_role("button", name="درخواست مشاوره متنی").wait_for()
             page.locator("#next").click()
             page.locator("#stage .row button").first.click()
             page.locator("#next").click()
