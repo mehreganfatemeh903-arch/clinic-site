@@ -312,6 +312,11 @@ def staff_schedule(request):
                 schedule = DoctorSchedule.objects.select_related("doctor").get(
                     pk=int(request.POST.get("schedule", "")), doctor__is_active=True
                 )
+                if action == "activate_schedule" and DoctorSchedule.objects.filter(
+                    doctor=schedule.doctor, weekday=schedule.weekday, is_active=True,
+                    start_time__lt=schedule.end_time, end_time__gt=schedule.start_time,
+                ).exclude(pk=schedule.pk).exists():
+                    raise ValidationError("این برنامه با یک برنامه فعال دیگر هم‌پوشانی دارد و قابل فعال‌سازی نیست.")
                 schedule.is_active = action == "activate_schedule"
                 schedule.save(update_fields=["is_active"])
                 message = (
