@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, time
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -82,6 +83,10 @@ class StaffPortalTests(TestCase):
         self.assertTrue(DoctorTimeOff.objects.filter(doctor=self.doctor).exists())
         public_slots = self.client.get(f"/api/slots/?doctor={self.doctor.id}").json()["slots"]
         self.assertNotIn(blocked_slot.id, [item["id"] for item in public_slots])
+        booking = self.client.post("/api/book/", json.dumps({
+            "slot": blocked_slot.id, "name": "Patient", "phone": "09120000000", "visit": "video",
+        }), content_type="application/json")
+        self.assertEqual(booking.status_code, 400)
 
     def test_deactivated_schedule_hides_previously_generated_slots(self):
         local_start = timezone.localtime(timezone.now() + timedelta(days=5)).replace(
