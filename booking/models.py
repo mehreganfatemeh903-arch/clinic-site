@@ -207,6 +207,7 @@ class AuditEvent(models.Model):
         ("schedule_activated", "Weekly schedule activated"),
         ("schedule_deactivated", "Weekly schedule deactivated"),
         ("timeoff_created", "Doctor time off created"),
+        ("timeoff_cancelled", "Doctor time off cancelled"),
     ]
     action = models.CharField(max_length=32, choices=ACTIONS)
     appointment = models.ForeignKey(Appointment, null=True, blank=True, on_delete=models.SET_NULL, related_name="audit_events")
