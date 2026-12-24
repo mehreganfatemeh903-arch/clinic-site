@@ -46,14 +46,15 @@ def slots(request):
     except (ValueError, TypeError):
         return JsonResponse({"slots": []})
     now = timezone.now()
-    time_off = DoctorTimeOff.objects.filter(
-        doctor_id=OuterRef("doctor_id"), start__lte=OuterRef("start"), end__gt=OuterRef("start")
-    )
     rows = Slot.objects.filter(
         doctor_id=doctor_id, doctor__is_active=True, start__gt=now, start__lt=now + timedelta(days=14)
-    ).annotate(is_time_off=Exists(time_off)).filter(is_time_off=False).exclude(appointments__cancelled=False)
+    ).exclude(appointments__cancelled=False).order_by("start")
     output = []
     for slot in rows:
+        try:
+            validate_public_slot(slot, now=now)
+        except ValidationError:
+            continue
         local = timezone.localtime(slot.start)
         output.append({"id": slot.id, "day": f"{local:%Y-%m-%d}", "time": f"{local:%H:%M}"})
     return JsonResponse({"slots": output})
@@ -154,17 +155,21 @@ def payment_mock_result(request, reference):
 def appointment_manage(request, token):
     appointment = get_object_or_404(Appointment.objects.select_related("slot", "slot__doctor"), manage_token=token)
     now = timezone.now()
-    time_off = DoctorTimeOff.objects.filter(
-        doctor_id=OuterRef("doctor_id"), start__lte=OuterRef("start"), end__gt=OuterRef("start")
-    )
-    available = Slot.objects.filter(
+    candidates = Slot.objects.filter(
         doctor=appointment.slot.doctor,
         doctor__is_active=True,
         start__gt=now,
         start__lt=now + timedelta(days=14),
-    ).annotate(is_time_off=Exists(time_off)).filter(is_time_off=False).exclude(
-        appointments__cancelled=False
-    ).order_by("start")[:80]
+    ).exclude(appointments__cancelled=False).order_by("start")
+    available = []
+    for candidate in candidates:
+        try:
+            validate_public_slot(candidate, now=now)
+        except ValidationError:
+            continue
+        available.append(candidate)
+        if len(available) == 80:
+            break
     has_paid = appointment.payments.filter(status="paid").exists()
     response = render(request, "booking/appointment_manage.html", {
         "appointment": appointment, "available_slots": available, "has_paid": has_paid,
@@ -304,6 +309,13 @@ def staff_schedule(request):
                 schedule.full_clean()
                 schedule.save()
                 message = "برنامه هفتگی پزشک با موفقیت ثبت شد."
+            elif action == "deactivate_schedule":
+                schedule = DoctorSchedule.objects.select_related("doctor").get(
+                    pk=int(request.POST.get("schedule", "")), doctor__is_active=True
+                )
+                schedule.is_active = False
+                schedule.save(update_fields=["is_active"])
+                message = "برنامه غیرفعال شد؛ ظرفیت‌های قبلی این روز/بازه نیز دیگر برای رزرو عمومی نمایش داده نمی‌شوند."
             elif action == "add_timeoff":
                 doctor = Doctor.objects.get(pk=int(request.POST.get("doctor", "")), is_active=True)
                 start = datetime.fromisoformat(request.POST.get("start", ""))
