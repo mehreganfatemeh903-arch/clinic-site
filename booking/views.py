@@ -7,7 +7,6 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, OuterRef
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -309,13 +308,17 @@ def staff_schedule(request):
                 schedule.full_clean()
                 schedule.save()
                 message = "برنامه هفتگی پزشک با موفقیت ثبت شد."
-            elif action == "deactivate_schedule":
+            elif action in {"deactivate_schedule", "activate_schedule"}:
                 schedule = DoctorSchedule.objects.select_related("doctor").get(
                     pk=int(request.POST.get("schedule", "")), doctor__is_active=True
                 )
-                schedule.is_active = False
+                schedule.is_active = action == "activate_schedule"
                 schedule.save(update_fields=["is_active"])
-                message = "برنامه غیرفعال شد؛ ظرفیت‌های قبلی این روز/بازه نیز دیگر برای رزرو عمومی نمایش داده نمی‌شوند."
+                message = (
+                    "برنامه دوباره فعال شد."
+                    if schedule.is_active
+                    else "برنامه غیرفعال شد؛ ظرفیت‌های قبلی این روز/بازه نیز دیگر برای رزرو عمومی نمایش داده نمی‌شوند."
+                )
             elif action == "add_timeoff":
                 doctor = Doctor.objects.get(pk=int(request.POST.get("doctor", "")), is_active=True)
                 start = datetime.fromisoformat(request.POST.get("start", ""))
