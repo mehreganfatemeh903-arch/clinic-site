@@ -19,6 +19,9 @@ class PatientSelfServiceTests(TestCase):
         self.assertEqual(self.client.get("/appointment/manage/00000000-0000-0000-0000-000000000000/").status_code, 404)
 
     def test_patient_can_cancel_and_audit_is_written(self):
+        payment = Payment.objects.create(
+            appointment=self.appointment, mode="full", amount=500000, status="pending"
+        )
         response = self.client.post(
             f"/appointment/manage/{self.appointment.manage_token}/action/", {"action": "cancel"}
         )
@@ -26,6 +29,11 @@ class PatientSelfServiceTests(TestCase):
         self.appointment.refresh_from_db()
         self.assertTrue(self.appointment.cancelled)
         self.assertTrue(AuditEvent.objects.filter(action="booking_cancelled", appointment=self.appointment).exists())
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, "failed")
+        self.assertTrue(AuditEvent.objects.filter(
+            action="payment_failed", payment=payment, details__source="patient_cancellation"
+        ).exists())
 
     def test_patient_can_reschedule_only_to_free_slot_of_same_doctor(self):
         target = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=3))
