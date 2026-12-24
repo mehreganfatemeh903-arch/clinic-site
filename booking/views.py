@@ -309,7 +309,7 @@ def staff_schedule(request):
                 schedule.save()
                 AuditEvent.objects.create(
                     action="schedule_created",
-                    actor_label=request.user.get_username(),
+                    actor_label=request.user.get_username()[:100],
                     details={
                         "doctor_id": doctor.id, "schedule_id": schedule.id,
                         "weekday": weekday, "start_time": start_time.isoformat(),
@@ -330,7 +330,7 @@ def staff_schedule(request):
                 schedule.save(update_fields=["is_active"])
                 AuditEvent.objects.create(
                     action="schedule_activated" if schedule.is_active else "schedule_deactivated",
-                    actor_label=request.user.get_username(),
+                    actor_label=request.user.get_username()[:100],
                     details={"doctor_id": schedule.doctor_id, "schedule_id": schedule.id},
                 )
                 message = (
@@ -354,7 +354,7 @@ def staff_schedule(request):
                 timeoff.save()
                 AuditEvent.objects.create(
                     action="timeoff_created",
-                    actor_label=request.user.get_username(),
+                    actor_label=request.user.get_username()[:100],
                     details={
                         "doctor_id": doctor.id, "timeoff_id": timeoff.id,
                         "start": timeoff.start.isoformat(), "end": timeoff.end.isoformat(),
@@ -424,7 +424,7 @@ def staff_appointment_manage(request, appointment_id):
                     appointment.save(update_fields=["cancelled"])
                     AuditEvent.objects.create(
                         action="booking_cancelled", appointment=appointment,
-                        actor_label=request.user.get_username(),
+                        actor_label=request.user.get_username()[:100],
                         details={"source": "staff_portal"},
                     )
                     message = "نوبت با موفقیت لغو شد."
@@ -453,7 +453,7 @@ def staff_appointment_manage(request, appointment_id):
                             else:
                                 AuditEvent.objects.create(
                                     action="booking_rescheduled", appointment=appointment,
-                                    actor_label=request.user.get_username(),
+                                    actor_label=request.user.get_username()[:100],
                                     details={"source": "staff_portal", "old_slot_id": old_slot_id, "new_slot_id": target.id},
                                 )
                                 message = "زمان نوبت با موفقیت تغییر کرد."
