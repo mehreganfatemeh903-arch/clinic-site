@@ -1,12 +1,13 @@
 import csv
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -15,7 +16,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import Appointment, AuditEvent, Doctor, Payment, Slot, book, validate_public_slot
+from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Payment, Slot, book, validate_public_slot
 
 
 DIGITS = str.maketrans(
@@ -45,9 +46,12 @@ def slots(request):
     except (ValueError, TypeError):
         return JsonResponse({"slots": []})
     now = timezone.now()
+    time_off = DoctorTimeOff.objects.filter(
+        doctor_id=OuterRef("doctor_id"), start__lte=OuterRef("start"), end__gt=OuterRef("start")
+    )
     rows = Slot.objects.filter(
         doctor_id=doctor_id, doctor__is_active=True, start__gt=now, start__lt=now + timedelta(days=14)
-    ).exclude(appointments__cancelled=False)
+    ).annotate(is_time_off=Exists(time_off)).filter(is_time_off=False).exclude(appointments__cancelled=False)
     output = []
     for slot in rows:
         local = timezone.localtime(slot.start)
@@ -150,12 +154,17 @@ def payment_mock_result(request, reference):
 def appointment_manage(request, token):
     appointment = get_object_or_404(Appointment.objects.select_related("slot", "slot__doctor"), manage_token=token)
     now = timezone.now()
+    time_off = DoctorTimeOff.objects.filter(
+        doctor_id=OuterRef("doctor_id"), start__lte=OuterRef("start"), end__gt=OuterRef("start")
+    )
     available = Slot.objects.filter(
         doctor=appointment.slot.doctor,
         doctor__is_active=True,
         start__gt=now,
         start__lt=now + timedelta(days=14),
-    ).exclude(appointments__cancelled=False).order_by("start")[:80]
+    ).annotate(is_time_off=Exists(time_off)).filter(is_time_off=False).exclude(
+        appointments__cancelled=False
+    ).order_by("start")[:80]
     has_paid = appointment.payments.filter(status="paid").exists()
     response = render(request, "booking/appointment_manage.html", {
         "appointment": appointment, "available_slots": available, "has_paid": has_paid,
@@ -263,6 +272,74 @@ def staff_generate_slots(request):
     output = StringIO()
     call_command("generate_slots", days=days, stdout=output)
     return JsonResponse({"ok": True, "message": output.getvalue().strip()})
+
+
+@login_required
+@never_cache
+def staff_schedule(request):
+    role = _staff_role(request.user)
+    if role not in {"admin", "reception"}:
+        return HttpResponseForbidden("شما مجوز مدیریت برنامه پزشکان را ندارید.")
+
+    message = ""
+    status = 200
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        try:
+            if action == "add_schedule":
+                doctor = Doctor.objects.get(pk=int(request.POST.get("doctor", "")), is_active=True)
+                weekday = int(request.POST.get("weekday", ""))
+                start_time = datetime.strptime(request.POST.get("start_time", ""), "%H:%M").time()
+                end_time = datetime.strptime(request.POST.get("end_time", ""), "%H:%M").time()
+                slot_minutes = int(request.POST.get("slot_minutes", "30"))
+                schedule = DoctorSchedule(
+                    doctor=doctor, weekday=weekday, start_time=start_time,
+                    end_time=end_time, slot_minutes=slot_minutes,
+                )
+                schedule.full_clean()
+                schedule.save()
+                message = "برنامه هفتگی پزشک با موفقیت ثبت شد."
+            elif action == "add_timeoff":
+                doctor = Doctor.objects.get(pk=int(request.POST.get("doctor", "")), is_active=True)
+                start = datetime.fromisoformat(request.POST.get("start", ""))
+                end = datetime.fromisoformat(request.POST.get("end", ""))
+                if timezone.is_naive(start):
+                    start = timezone.make_aware(start, timezone.get_current_timezone())
+                if timezone.is_naive(end):
+                    end = timezone.make_aware(end, timezone.get_current_timezone())
+                timeoff = DoctorTimeOff(
+                    doctor=doctor, start=start, end=end,
+                    reason=request.POST.get("reason", "").strip()[:200],
+                )
+                timeoff.full_clean()
+                timeoff.save()
+                affected = Appointment.objects.filter(
+                    slot__doctor=doctor, cancelled=False,
+                    slot__start__gte=start, slot__start__lt=end,
+                ).count()
+                message = "مرخصی ثبت شد."
+                if affected:
+                    message += f" هشدار: {affected} نوبت فعال در این بازه وجود دارد و باید جداگانه تعیین تکلیف شوند."
+            else:
+                message = "درخواست نامعتبر است."
+                status = 400
+        except (ValueError, TypeError, Doctor.DoesNotExist, DoctorSchedule.DoesNotExist, DoctorTimeOff.DoesNotExist):
+            message = "اطلاعات واردشده معتبر نیست یا پزشک فعال پیدا نشد."
+            status = 400
+        except ValidationError as exc:
+            message = "؛ ".join(
+                str(item) for values in exc.message_dict.values() for item in values
+            ) if hasattr(exc, "message_dict") else "؛ ".join(exc.messages)
+            status = 400
+
+    context = {
+        "role": role,
+        "doctors": Doctor.objects.filter(is_active=True).order_by("name"),
+        "schedules": DoctorSchedule.objects.select_related("doctor").filter(doctor__is_active=True),
+        "timeoffs": DoctorTimeOff.objects.select_related("doctor").filter(end__gte=timezone.now()).order_by("start")[:100],
+        "message": message,
+    }
+    return render(request, "booking/staff_schedule.html", context, status=status)
 
 
 @login_required
