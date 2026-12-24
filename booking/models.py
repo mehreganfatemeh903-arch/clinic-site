@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
@@ -44,23 +46,85 @@ class Appointment(models.Model):
         return f"{self.patient_name} / {self.slot}"
 
 
-def book(slot, patient_name, phone, visit_type):
-    if slot.start <= timezone.now() or not slot.doctor.is_active:
+def validate_public_slot(slot, now=None):
+    """Apply booking-window, weekly schedule, duration and time-off rules to every public booking path."""
+    now = now or timezone.now()
+    local_start = timezone.localtime(slot.start)
+    weekly_rules_exist = DoctorSchedule.objects.filter(doctor_id=slot.doctor_id).exists()
+    matching_rules = DoctorSchedule.objects.filter(
+        doctor_id=slot.doctor_id,
+        weekday=local_start.weekday(),
+        start_time__lte=local_start.time(),
+        end_time__gt=local_start.time(),
+    ).order_by("start_time")
+    active_rule = matching_rules.filter(is_active=True).first()
+    duration_rule = matching_rules.first()
+
+    # Legacy doctors without any weekly schedule retain their existing slot flow.
+    # Once a doctor has configured a weekly schedule, only explicitly active days
+    # and slots that fit completely inside an active interval may be booked.
+    if active_rule:
+        local_end = local_start + timedelta(minutes=active_rule.slot_minutes)
+        elapsed_minutes = (
+            (local_start.hour * 60 + local_start.minute)
+            - (active_rule.start_time.hour * 60 + active_rule.start_time.minute)
+        )
+        aligned_to_slot_grid = (
+            elapsed_minutes >= 0
+            and elapsed_minutes % active_rule.slot_minutes == 0
+            and local_start.second == 0
+            and local_start.microsecond == 0
+        )
+        fits_schedule = (
+            local_end.date() == local_start.date()
+            and local_end.time() <= active_rule.end_time
+            and aligned_to_slot_grid
+        )
+    else:
+        fits_schedule = not weekly_rules_exist
+
+    # Use the configured slot duration even when its schedule is inactive so
+    # partial time-off overlaps cannot slip through. Legacy slots use 30 minutes.
+    slot_minutes = duration_rule.slot_minutes if duration_rule else 30
+    is_time_off = DoctorTimeOff.objects.filter(
+        doctor_id=slot.doctor_id,
+        start__lt=slot.start + timedelta(minutes=slot_minutes),
+        end__gt=slot.start,
+    ).exists()
+
+    if (
+        slot.start <= now
+        or slot.start >= now + timedelta(days=14)
+        or not slot.doctor.is_active
+        or is_time_off
+        or not fits_schedule
+    ):
         raise ValidationError("This time cannot be booked.")
-    item = Appointment(slot=slot, patient_name=patient_name, phone=phone, visit_type=visit_type)
-    item.full_clean(validate_constraints=False)
+
+
+def book(slot, patient_name, phone, visit_type):
     try:
         with transaction.atomic():
+            # Serialize booking against concurrent schedule/time-off changes for this doctor.
+            Doctor.objects.select_for_update().get(pk=slot.doctor_id)
+            locked_slot = Slot.objects.select_for_update().select_related("doctor").get(pk=slot.pk)
+            validate_public_slot(locked_slot)
+            item = Appointment(
+                slot=locked_slot, patient_name=patient_name, phone=phone, visit_type=visit_type
+            )
+            item.full_clean(validate_constraints=False)
             item.save()
     except IntegrityError:
         raise ValidationError("This time is already booked.")
+    except Slot.DoesNotExist:
+        raise ValidationError("This time is no longer available.")
     return item
 
 
 # Local payment ledger. The test gateway never communicates with a bank.
 class Payment(models.Model):
     MODE_CHOICES = [("deposit", "بیعانه"), ("full", "پرداخت کامل")]
-    STATUS_CHOICES = [("pending", "در انتظار پرداخت"), ("paid", "پرداخت موفق"), ("failed", "ناموفق")]
+    STATUS_CHOICES = [("pending", "در انتظار پرداخت"), ("paid", "پرداخت تأییدشده"), ("failed", "ناموفق")]
     appointment = models.ForeignKey(Appointment, on_delete=models.PROTECT, related_name="payments")
     reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     mode = models.CharField(max_length=10, choices=MODE_CHOICES)
@@ -94,6 +158,24 @@ class DoctorSchedule(models.Model):
             models.UniqueConstraint(fields=["doctor", "weekday", "start_time"], name="unique_doctor_weekly_schedule"),
         ]
 
+    def clean(self):
+        super().clean()
+        if not self.is_active or not self.doctor_id or not self.start_time or not self.end_time:
+            return
+        conflicts = DoctorSchedule.objects.filter(
+            doctor_id=self.doctor_id,
+            weekday=self.weekday,
+            is_active=True,
+            start_time__lt=self.end_time,
+            end_time__gt=self.start_time,
+        )
+        if self.pk:
+            conflicts = conflicts.exclude(pk=self.pk)
+        if conflicts.exists():
+            raise ValidationError({
+                "start_time": "برنامه فعال این پزشک با بازه دیگری هم‌پوشانی دارد."
+            })
+
     def __str__(self):
         return f"{self.doctor} / {self.weekday} / {self.start_time}"
 
@@ -120,6 +202,12 @@ class AuditEvent(models.Model):
         ("payment_paid", "Payment paid"),
         ("payment_failed", "Payment failed"),
         ("slot_generated", "Slot generated"),
+        ("doctor_status_changed", "Doctor status changed"),
+        ("schedule_created", "Weekly schedule created"),
+        ("schedule_activated", "Weekly schedule activated"),
+        ("schedule_deactivated", "Weekly schedule deactivated"),
+        ("timeoff_created", "Doctor time off created"),
+        ("timeoff_cancelled", "Doctor time off cancelled"),
     ]
     action = models.CharField(max_length=32, choices=ACTIONS)
     appointment = models.ForeignKey(Appointment, null=True, blank=True, on_delete=models.SET_NULL, related_name="audit_events")

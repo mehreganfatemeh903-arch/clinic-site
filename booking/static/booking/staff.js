@@ -12,3 +12,5 @@ if(form)form.addEventListener("submit",async event=>{
  }catch(_){result.textContent="ارتباط با سرور برقرار نشد.";}
  finally{button.disabled=false;}
 });
+
+document.querySelectorAll('form[data-confirm]').forEach(form=>{form.addEventListener('submit',event=>{const message=form.getAttribute('data-confirm');if(message&&!window.confirm(message))event.preventDefault();});});

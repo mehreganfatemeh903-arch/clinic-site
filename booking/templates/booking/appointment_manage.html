@@ -1,10 +1,33 @@
 {% load static %}
-<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>مدیریت نوبت | آرامان</title><link rel="stylesheet" href="{% static 'booking/app.css' %}"></head>
-<body><main class="w"><section class="card"><span class="eyebrow">پیگیری نوبت</span><h1>مدیریت نوبت شما</h1><p>نام: {{ appointment.patient_name }}</p><p>پزشک: {{ appointment.slot.doctor.name }}</p><p>زمان: {{ appointment.slot.start|date:"Y/m/d H:i" }}</p>
-{% if appointment.cancelled %}<p role="status">این نوبت لغو شده است.</p>
-{% elif has_paid %}<p>پرداخت این نوبت ثبت شده است. برای تغییر یا لغو با کلینیک تماس بگیرید.</p>
-{% else %}<p>از این صفحه فقط برای نوبت پرداخت‌نشده استفاده کنید. نشانی این صفحه محرمانه است.</p>
-<form id="cancel-form" method="post" action="{% url 'appointment_manage_action' appointment.manage_token %}">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="btn pri" type="submit">لغو نوبت</button></form>
-<h2>تغییر زمان نوبت</h2><form id="move-form" method="post" action="{% url 'appointment_manage_action' appointment.manage_token %}">{% csrf_token %}<input type="hidden" name="action" value="reschedule"><select name="slot" required>{% for slot in available_slots %}<option value="{{ slot.id }}">{{ slot.start|date:"Y/m/d H:i" }}</option>{% empty %}<option value="">زمان آزادی وجود ندارد</option>{% endfor %}</select><button class="btn pri" type="submit">ثبت زمان جدید</button></form><p id="message" role="status"></p>
-<script src="{% static 'booking/manage.js' %}" defer></script>
-{% endif %}<a class="btn" href="/">بازگشت به کلینیک</a></section></main></body></html>
+<!doctype html>
+<html lang="fa" dir="rtl" style="--brand-900: {{ brand.primary }}; --sand-500: {{ brand.accent }}; --font-sans: {{ brand.font_family }};">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="{{ brand.primary }}"><title>پیگیری نوبت | {{ brand.name }}</title><link rel="stylesheet" href="{% static 'booking/app.css' %}?v=20261225"></head>
+<body>
+<main class="w">
+  <section class="card">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">{% if brand.logo %}<img src="{% static brand.logo %}" alt="">{% else %}<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M9 36 21.4 10.8c1.1-2.2 4.1-2.2 5.2 0L39 36" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16 25.5h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20.5 35.5c.7-4 2-6 3.5-6s2.8 2 3.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="24" cy="16" r="2.2" fill="currentColor"/></svg>{% endif %}</span><span class="brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span></a>
+    <span class="eyebrow" style="margin-top:30px">PATIENT ACCESS / پیگیری نوبت</span>
+    <h1>مدیریت نوبت شما</h1>
+    <p>این صفحه خصوصی است. نشانی آن را فقط با فرد مورداعتماد خود به اشتراک بگذارید.</p>
+    <div class="appointment-facts">
+      <div><span>نام مراجعه‌کننده</span><strong>{{ appointment.patient_name }}</strong></div>
+      <div><span>پزشک</span><strong>{{ appointment.slot.doctor.name }}</strong></div>
+      <div><span>زمان نوبت</span><strong>{{ appointment.slot.start|date:"Y/m/d H:i" }}</strong></div>
+      <div><span>وضعیت</span><strong>{% if appointment.cancelled %}لغو شده{% elif has_paid %}پرداخت ثبت شده{% else %}در انتظار پرداخت{% endif %}</strong></div>
+    </div>
+    {% if appointment.cancelled %}
+      <p class="notice notice-danger" role="status">این نوبت لغو شده است.</p>
+    {% elif has_paid %}
+      <p class="notice" role="status">پرداخت این نوبت ثبت شده است. برای تغییر یا لغو، با کلینیک تماس بگیرید.</p>
+    {% else %}
+      <p class="notice">این نوبت هنوز پرداخت‌شده نیست. می‌توانید زمان را تغییر دهید یا درخواست لغو ثبت کنید.</p>
+      <form id="cancel-form" method="post" action="{% url 'appointment_manage_action' appointment.manage_token %}">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="btn" type="submit">لغو نوبت</button></form>
+      <h2>تغییر زمان نوبت</h2>
+      <form id="move-form" method="post" action="{% url 'appointment_manage_action' appointment.manage_token %}">{% csrf_token %}<input type="hidden" name="action" value="reschedule"><label for="slot-choice">زمان جدید</label><select id="slot-choice" name="slot" required>{% for slot in available_slots %}<option value="{{ slot.id }}">{{ slot.start|date:"Y/m/d H:i" }}</option>{% empty %}<option value="">زمان آزادی وجود ندارد</option>{% endfor %}</select><button class="btn pri" type="submit">ثبت زمان جدید</button></form>
+      <p id="message" role="status" aria-live="polite"></p>
+      <script src="{% static 'booking/manage.js' %}?v=20261220" defer></script>
+    {% endif %}
+    <a class="btn" href="/">بازگشت به {{ brand.name }}</a>
+  </section>
+</main>
+</body></html>
