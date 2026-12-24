@@ -90,10 +90,14 @@ def run_browser_acceptance(doctor_id, weekday):
             page.on("pageerror", lambda error: print(f"Browser page error: {error}", flush=True))
             page.on("console", lambda message: print(f"Browser console {message.type}: {message.text}", flush=True) if message.type == "error" else None)
             page.on("requestfailed", lambda request: print(f"Browser request failed: {request.url} — {request.failure}", flush=True))
+            page.on("response", lambda response: print(f"Browser response {response.status}: {response.url}", flush=True) if "app.js" in response.url or "/api/doctors/" in response.url else None)
             response = page.goto(BASE_URL + "/")
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
             doctors_response = page.request.get(BASE_URL + "/api/doctors/")
             print(f"Doctors API HTTP {doctors_response.status}: {doctors_response.text()}", flush=True)
+            static_response = page.request.get(BASE_URL + "/static/booking/app.js?v=20261225")
+            scripts = page.locator("script[src]").evaluate_all("(nodes) => nodes.map(n => n.src)")
+            print(f"Booking JS HTTP {static_response.status}; bytes={len(static_response.body())}; scripts={scripts}", flush=True)
             page.locator("#doctor-showcase .doctor-card").first.wait_for(timeout=12000)
             page.wait_for_function(
                 "() => document.querySelector('#theme-toggle')?.getAttribute('aria-label') === 'فعال‌سازی حالت تاریک'"
