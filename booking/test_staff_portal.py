@@ -138,6 +138,24 @@ class StaffPortalTests(TestCase):
         self.assertTrue(schedule.is_active)
 
 
+
+    def test_overlapping_inactive_schedule_cannot_be_reactivated(self):
+        DoctorSchedule.objects.create(
+            doctor=self.doctor, weekday=0, start_time=time(9, 0),
+            end_time=time(11, 0), slot_minutes=30, is_active=True,
+        )
+        inactive = DoctorSchedule.objects.create(
+            doctor=self.doctor, weekday=0, start_time=time(10, 0),
+            end_time=time(12, 0), slot_minutes=30, is_active=False,
+        )
+        self.client.force_login(self.reception)
+        response = self.client.post("/staff/schedule/", {
+            "action": "activate_schedule", "schedule": inactive.id,
+        })
+        self.assertEqual(response.status_code, 400)
+        inactive.refresh_from_db()
+        self.assertFalse(inactive.is_active)
+
     def test_reception_can_cancel_pending_appointment_with_audit(self):
         self.client.force_login(self.reception)
         response = self.client.post(f"/staff/appointments/{self.own_appointment.id}/", {"action": "cancel"})
