@@ -87,10 +87,10 @@
         <div class="section-heading reveal"><span class="eyebrow">خدمات / ۰۱</span><h2>راه دریافت مراقبت،<br><em>متناسب با شما</em></h2><p>نوع ویزیت را با توجه به خدمت و ظرفیت فعال کلینیک انتخاب کنید.</p></div>
         <div class="service-grid">
           <article class="service-card service-card-featured reveal"><span class="service-index">۰۱ / IN PERSON</span><div class="service-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 39V14l16-7 16 7v25M17 39V26h14v13M18 17h.1M30 17h.1M24 13v8m-4-4h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h3>ویزیت حضوری</h3><p>مراجعه به کلینیک در زمان انتخاب‌شده و دریافت خدمات حضوری.</p><a href="#book">انتخاب زمان <span>↙</span></a></article>
-          <article class="service-card reveal"><span class="service-index">۰۲ / VIDEO</span><div class="service-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="5" y="11" width="27" height="26" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m32 20 11-6v20l-11-6M16 19l7 5-7 5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></div><h3>مشاوره تصویری</h3><p>درخواست ویزیت آنلاین تصویری، در صورت فعال بودن ظرفیت و خدمت.</p><a href="#book">انتخاب زمان <span>↙</span></a></article>
-          <article class="service-card reveal"><span class="service-index">۰۳ / TEXT</span><div class="service-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 10h32v23H22l-9 7v-7H8zM15 19h18M15 25h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h3>مشاوره متنی</h3><p>ثبت درخواست مشاوره متنی، متناسب با خدمات قابل ارائه کلینیک.</p><a href="#book">انتخاب زمان <span>↙</span></a></article>
+          <article class="service-card reveal"><span class="service-index">۰۲ / VIDEO</span><div class="service-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="5" y="11" width="27" height="26" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m32 20 11-6v20l-11-6M16 19l7 5-7 5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></div><h3>مشاوره تصویری</h3><p>ثبت درخواست مشاوره تصویری؛ هماهنگی و ارائه تماس خارج از این سامانه انجام می‌شود.</p><a href="#book">انتخاب زمان <span>↙</span></a></article>
+          <article class="service-card reveal"><span class="service-index">۰۳ / TEXT</span><div class="service-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M8 10h32v23H22l-9 7v-7H8zM15 19h18M15 25h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h3>مشاوره متنی</h3><p>ثبت درخواست مشاوره متنی؛ ارتباط در بستر مورد توافق کلینیک انجام می‌شود، نه داخل این سامانه.</p><a href="#book">انتخاب زمان <span>↙</span></a></article>
         </div>
-        <p class="section-footnote">نمایش و ثبت هر خدمت به فعال بودن آن در تنظیمات کلینیک وابسته است.</p>
+        <p class="section-footnote">ثبت نوع ویزیت آنلاین در این نسخه فقط درخواست خدمت است؛ تماس تصویری یا گفت‌وگوی متنی داخل سامانه ارائه نمی‌شود. فعال‌سازی هر خدمت به امکانات واقعی کلینیک وابسته است.</p>
       </div>
     </section>
 
@@ -106,7 +106,7 @@
       <div class="container">
         <div class="booking-heading reveal"><div><span class="eyebrow eyebrow-light">رزرو نوبت / ۰۳</span><h2>زمانی را انتخاب کنید<br><em>که برای شما مناسب است.</em></h2><p>مراحل را به‌ترتیب پیش بروید؛ وضعیت درخواست پس از ثبت قابل پیگیری است.</p></div><div class="booking-heading-mark" aria-hidden="true">A<span>+</span></div></div>
         <div class="booking-layout">
-          <section class="booking-card" aria-label="فرم رزرو نوبت">
+          <section class="booking-card" aria-label="فرم رزرو نوبت" data-payment-test-mode="{% if payment_test_mode %}true{% else %}false{% endif %}">
             <div class="booking-card-head"><div><span class="step-kicker">APPOINTMENT / 01—04</span><h3>درخواست نوبت</h3></div><span class="secure-label"><span aria-hidden="true">●</span> فرم امن</span></div>
             <div class="steps" id="bar" aria-label="پیشرفت مراحل رزرو"></div>
             <div id="stage" aria-live="polite"></div>
