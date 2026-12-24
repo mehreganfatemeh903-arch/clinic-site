@@ -21,23 +21,13 @@ class AppointmentAdmin(admin.ModelAdmin):
     list_display = ["patient_name", "phone", "slot", "visit_type", "cancelled"]
     list_filter = ["visit_type", "cancelled"]
     search_fields = ["patient_name", "phone"]
-    readonly_fields = ["patient_name", "phone", "slot", "visit_type", "manage_token"]
+    readonly_fields = ["patient_name", "phone", "slot", "visit_type", "cancelled", "manage_token"]
 
     def has_add_permission(self, request):
         return False
 
     def has_delete_permission(self, request, obj=None):
         return False
-
-    def save_model(self, request, obj, form, change):
-        old_cancelled = Appointment.objects.get(pk=obj.pk).cancelled if change else None
-        super().save_model(request, obj, form, change)
-        if change and old_cancelled != obj.cancelled:
-            AuditEvent.objects.create(
-                action="booking_cancelled" if obj.cancelled else "booking_rescheduled",
-                appointment=obj, actor_label=request.user.get_username(), details={"source": "django_admin"},
-            )
-
 
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
