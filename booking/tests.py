@@ -29,3 +29,17 @@ class BookingTests(TestCase):
         self.slot.start = timezone.now() - timedelta(hours=1)
         with self.assertRaises(ValidationError):
             book(self.slot, "x", "09120000000", "video")
+
+    def test_rejects_slots_outside_public_booking_horizon(self):
+        future_slot = Slot.objects.create(
+            doctor=self.doctor,
+            start=timezone.now() + timedelta(days=15),
+        )
+        with self.assertRaises(ValidationError):
+            book(future_slot, "x", "09120000000", "video")
+
+    def test_rejects_inactive_doctor(self):
+        self.doctor.is_active = False
+        self.doctor.save(update_fields=["is_active"])
+        with self.assertRaises(ValidationError):
+            book(self.slot, "x", "09120000000", "video")
