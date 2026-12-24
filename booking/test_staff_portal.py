@@ -285,6 +285,11 @@ class StaffPortalTests(TestCase):
             doctor=self.doctor, weekday=0, start_time=time(9, 0),
             end_time=time(12, 0), slot_minutes=30,
         )
+        timeoff_start = timezone.now() + timedelta(days=9)
+        DoctorTimeOff.objects.create(
+            doctor=self.doctor, start=timeoff_start,
+            end=timeoff_start + timedelta(hours=2), reason="confirmation test",
+        )
         schedule_response = self.client.get("/staff/schedule/")
         self.assertContains(schedule_response, "data-confirm=")
         self.assertContains(schedule_response, "لغو مرخصی شود؟")
