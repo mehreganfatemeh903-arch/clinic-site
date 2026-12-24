@@ -66,6 +66,7 @@ class StaffPortalTests(TestCase):
         self.client.force_login(self.reception)
         start = timezone.localtime(timezone.now() + timedelta(days=4)).replace(hour=9, minute=0, second=0, microsecond=0)
         end = start + timedelta(hours=2)
+        blocked_slot = Slot.objects.create(doctor=self.doctor, start=start)
         response = self.client.post("/staff/schedule/", {
             "action": "add_timeoff", "doctor": self.doctor.id,
             "start": start.strftime("%Y-%m-%dT%H:%M"),
@@ -73,6 +74,25 @@ class StaffPortalTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertTrue(DoctorTimeOff.objects.filter(doctor=self.doctor).exists())
+        public_slots = self.client.get(f"/api/slots/?doctor={self.doctor.id}").json()["slots"]
+        self.assertNotIn(blocked_slot.id, [item["id"] for item in public_slots])
+
+    def test_deactivated_schedule_hides_previously_generated_slots(self):
+        local_start = timezone.localtime(timezone.now() + timedelta(days=5)).replace(
+            hour=9, minute=0, second=0, microsecond=0
+        )
+        slot = Slot.objects.create(doctor=self.doctor, start=local_start)
+        schedule = DoctorSchedule.objects.create(
+            doctor=self.doctor, weekday=local_start.weekday(),
+            start_time=time(9, 0), end_time=time(12, 0), slot_minutes=30,
+        )
+        self.client.force_login(self.reception)
+        response = self.client.post("/staff/schedule/", {
+            "action": "deactivate_schedule", "schedule": schedule.id,
+        })
+        self.assertEqual(response.status_code, 200)
+        public_slots = self.client.get(f"/api/slots/?doctor={self.doctor.id}").json()["slots"]
+        self.assertNotIn(slot.id, [item["id"] for item in public_slots])
 
     def test_doctor_cannot_manage_clinic_schedule(self):
         self.client.force_login(self.doctor_user)
