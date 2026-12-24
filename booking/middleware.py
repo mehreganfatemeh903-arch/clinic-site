@@ -61,6 +61,10 @@ class RequestSecurityMiddleware:
         for name, value in headers.items():
             if name not in response:
                 response[name] = value
+        if path.startswith("/appointment/manage/"):
+            response["Referrer-Policy"] = "no-referrer"
+            response["Cache-Control"] = "private, no-store, no-cache, max-age=0"
+            response["Pragma"] = "no-cache"
         if path.startswith("/payment/mock/"):
             response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response["Pragma"] = "no-cache"
