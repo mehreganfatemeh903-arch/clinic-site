@@ -65,7 +65,21 @@ def validate_public_slot(slot, now=None):
     # and slots that fit completely inside an active interval may be booked.
     if active_rule:
         local_end = local_start + timedelta(minutes=active_rule.slot_minutes)
-        fits_schedule = local_end.date() == local_start.date() and local_end.time() <= active_rule.end_time
+        elapsed_minutes = (
+            (local_start.hour * 60 + local_start.minute)
+            - (active_rule.start_time.hour * 60 + active_rule.start_time.minute)
+        )
+        aligned_to_slot_grid = (
+            elapsed_minutes >= 0
+            and elapsed_minutes % active_rule.slot_minutes == 0
+            and local_start.second == 0
+            and local_start.microsecond == 0
+        )
+        fits_schedule = (
+            local_end.date() == local_start.date()
+            and local_end.time() <= active_rule.end_time
+            and aligned_to_slot_grid
+        )
     else:
         fits_schedule = not weekly_rules_exist
 
