@@ -8,6 +8,19 @@ class DoctorAdmin(admin.ModelAdmin):
     list_filter = ["specialty", "is_active"]
     search_fields = ["name", "specialty", "user__username"]
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        old_active = Doctor.objects.get(pk=obj.pk).is_active if change else None
+        super().save_model(request, obj, form, change)
+        if change and old_active != obj.is_active:
+            AuditEvent.objects.create(
+                action="doctor_status_changed",
+                actor_label=request.user.get_username(),
+                details={"doctor_id": obj.id, "old_active": old_active, "new_active": obj.is_active},
+            )
+
 
 @admin.register(Slot)
 class SlotAdmin(admin.ModelAdmin):
@@ -52,11 +65,29 @@ class DoctorScheduleAdmin(admin.ModelAdmin):
     list_display = ["doctor", "weekday", "start_time", "end_time", "slot_minutes", "is_active"]
     list_filter = ["doctor", "weekday", "is_active"]
 
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(DoctorTimeOff)
 class DoctorTimeOffAdmin(admin.ModelAdmin):
     list_display = ["doctor", "start", "end", "reason"]
     list_filter = ["doctor"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(AuditEvent)
