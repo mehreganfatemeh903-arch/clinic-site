@@ -5,7 +5,7 @@ from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
-from .models import Appointment, Doctor, DoctorSchedule, DoctorTimeOff, Payment, Slot
+from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Payment, Slot
 
 
 class StaffPortalTests(TestCase):
