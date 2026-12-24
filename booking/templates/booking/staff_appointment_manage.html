@@ -1,0 +1,25 @@
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl" style="--brand-900: {{ brand.primary }}; --sand-500: {{ brand.accent }}; --font-sans: {{ brand.font_family }};">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="{{ brand.primary }}"><title>مدیریت نوبت | {{ brand.name }}</title><link rel="stylesheet" href="{% static 'booking/app.css' %}?v=20261225"></head>
+<body><main class="w staff-shell"><section class="card">
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">A</span><span class="brand-copy"><strong>{{ brand.name }}</strong><small>فضای کاری کارکنان</small></span></a>
+<span class="eyebrow" style="margin-top:28px">APPOINTMENT OPERATIONS</span><h1>مدیریت نوبت</h1>
+{% if message %}<p class="notice" role="status" aria-live="polite">{{ message }}</p>{% endif %}
+<div class="appointment-facts">
+<div><span>مراجعه‌کننده</span><strong>{{ appointment.patient_name }}</strong></div>
+<div><span>شماره تماس</span><strong>{{ appointment.phone }}</strong></div>
+<div><span>پزشک</span><strong>{{ appointment.slot.doctor.name }}</strong></div>
+<div><span>زمان</span><strong>{{ appointment.slot.start|date:"Y/m/d H:i" }}</strong></div>
+<div><span>نوع ویزیت</span><strong>{{ appointment.get_visit_type_display }}</strong></div>
+<div><span>وضعیت</span><strong>{% if appointment.cancelled %}لغو شده{% elif has_paid %}پرداخت‌شده{% else %}در انتظار پرداخت{% endif %}</strong></div>
+</div>
+{% if appointment.cancelled %}<p class="notice notice-danger">این نوبت لغو شده است.</p>
+{% elif has_paid %}<p class="notice">برای نوبت پرداخت‌شده، ابتدا فرایند بازپرداخت و تعیین تکلیف مالی باید خارج از این نسخه انجام شود؛ سامانه اجازه لغو یا تغییر مستقیم نمی‌دهد.</p>
+{% else %}
+<section class="staff-section"><h2>تغییر زمان</h2>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="reschedule"><label for="slot">ظرفیت جدید برای همین پزشک</label><select id="slot" name="slot" required>{% for slot in available_slots %}<option value="{{ slot.id }}">{{ slot.start|date:"Y/m/d H:i" }}</option>{% empty %}<option value="">ظرفیت آزادی وجود ندارد</option>{% endfor %}</select><button class="btn pri" type="submit" {% if not available_slots %}disabled{% endif %}>ثبت زمان جدید</button></form></section>
+<section class="staff-section"><h2>لغو نوبت</h2><p>لغو، ظرفیت را برای رزرو مجدد آزاد می‌کند و در سابقه عملیاتی ثبت می‌شود.</p><form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="btn" type="submit">لغو نوبت</button></form></section>
+{% endif %}
+<div class="staff-links"><a class="btn" href="{% url 'staff_dashboard' %}">بازگشت به پنل</a><a class="btn" href="/">بازگشت به سایت</a></div>
+</section></main></body></html>
