@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
@@ -45,7 +47,9 @@ class Appointment(models.Model):
 
 
 def book(slot, patient_name, phone, visit_type):
-    if slot.start <= timezone.now() or not slot.doctor.is_active:
+    now = timezone.now()
+    # Enforce the same 14-day booking horizon on the server, not only in the UI/API listing.
+    if slot.start <= now or slot.start >= now + timedelta(days=14) or not slot.doctor.is_active:
         raise ValidationError("This time cannot be booked.")
     item = Appointment(slot=slot, patient_name=patient_name, phone=phone, visit_type=visit_type)
     item.full_clean(validate_constraints=False)
