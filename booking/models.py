@@ -46,11 +46,15 @@ class Appointment(models.Model):
         return f"{self.patient_name} / {self.slot}"
 
 
-def book(slot, patient_name, phone, visit_type):
-    now = timezone.now()
-    # Enforce the same 14-day booking horizon on the server, not only in the UI/API listing.
+def validate_public_slot(slot, now=None):
+    """Apply the public booking window and doctor eligibility to every patient-facing booking path."""
+    now = now or timezone.now()
     if slot.start <= now or slot.start >= now + timedelta(days=14) or not slot.doctor.is_active:
         raise ValidationError("This time cannot be booked.")
+
+
+def book(slot, patient_name, phone, visit_type):
+    validate_public_slot(slot)
     item = Appointment(slot=slot, patient_name=patient_name, phone=phone, visit_type=visit_type)
     item.full_clean(validate_constraints=False)
     try:
