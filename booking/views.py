@@ -15,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import Appointment, AuditEvent, Doctor, Payment, Slot, book
+from .models import Appointment, AuditEvent, Doctor, Payment, Slot, book, validate_public_slot
 
 
 DIGITS = str.maketrans(
@@ -90,8 +90,6 @@ def book_view(request):
     except ValidationError:
         taken = Appointment.objects.filter(slot=slot, cancelled=False).exists()
         return fail("taken" if taken else "invalid")
-    # Booking remains available without a paid payment provider.
-    # Only local test mode exposes the clearly-labelled mock checkout.
     checkout_url = reverse("payment_mock", args=[payment.reference]) if settings.PAYMENT_TEST_MODE else None
     return JsonResponse({
         "ok": True, "id": appointment.id,
@@ -125,8 +123,6 @@ def payment_mock_result(request, reference):
     if action not in {"success", "fail"}:
         return JsonResponse({"error": "invalid_action"}, status=400)
     with transaction.atomic():
-        # Lock both ledger and appointment rows so a concurrent patient cancellation
-        # cannot race a successful payment transition.
         payment = get_object_or_404(Payment.objects.select_for_update(), reference=reference)
         appointment = get_object_or_404(Appointment.objects.select_for_update(), pk=payment.appointment_id)
         if payment.status == "pending":
@@ -153,13 +149,20 @@ def payment_mock_result(request, reference):
 @require_GET
 def appointment_manage(request, token):
     appointment = get_object_or_404(Appointment.objects.select_related("slot", "slot__doctor"), manage_token=token)
-    available = Slot.objects.filter(doctor=appointment.slot.doctor, start__gt=timezone.now()).exclude(
-        appointments__cancelled=False
-    ).order_by("start")[:80]
+    now = timezone.now()
+    available = Slot.objects.filter(
+        doctor=appointment.slot.doctor,
+        doctor__is_active=True,
+        start__gt=now,
+        start__lt=now + timedelta(days=14),
+    ).exclude(appointments__cancelled=False).order_by("start")[:80]
     has_paid = appointment.payments.filter(status="paid").exists()
-    return render(request, "booking/appointment_manage.html", {
+    response = render(request, "booking/appointment_manage.html", {
         "appointment": appointment, "available_slots": available, "has_paid": has_paid,
     })
+    response["Referrer-Policy"] = "no-referrer"
+    response["Cache-Control"] = "private, no-store, no-cache, max-age=0"
+    return response
 
 
 @never_cache
@@ -178,14 +181,15 @@ def appointment_manage_action(request, token):
             appointment.cancelled = True
             appointment.save(update_fields=["cancelled"])
             AuditEvent.objects.create(action="booking_cancelled", appointment=appointment, actor_label="patient")
-            return JsonResponse({"ok": True, "status": "cancelled"})
-        if action == "reschedule":
+            response = JsonResponse({"ok": True, "status": "cancelled"})
+        elif action == "reschedule":
             try:
                 target = Slot.objects.select_for_update().select_related("doctor").get(
                     pk=int(request.POST.get("slot", "")), doctor=appointment.slot.doctor,
                     start__gt=timezone.now(), doctor__is_active=True,
                 )
-            except (ValueError, TypeError, Slot.DoesNotExist):
+                validate_public_slot(target)
+            except (ValueError, TypeError, Slot.DoesNotExist, ValidationError):
                 return JsonResponse({"error": "invalid_slot"}, status=400)
             if Appointment.objects.filter(slot=target, cancelled=False).exists():
                 return JsonResponse({"error": "slot_taken"}, status=409)
@@ -194,8 +198,12 @@ def appointment_manage_action(request, token):
             appointment.save(update_fields=["slot"])
             AuditEvent.objects.create(action="booking_rescheduled", appointment=appointment, actor_label="patient",
                 details={"old_slot_id": old_slot_id, "new_slot_id": target.id})
-            return JsonResponse({"ok": True, "status": "rescheduled"})
-    return JsonResponse({"error": "invalid_action"}, status=400)
+            response = JsonResponse({"ok": True, "status": "rescheduled"})
+        else:
+            return JsonResponse({"error": "invalid_action"}, status=400)
+    response["Referrer-Policy"] = "no-referrer"
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 def _staff_role(user):
