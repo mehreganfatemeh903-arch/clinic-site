@@ -307,6 +307,15 @@ def staff_schedule(request):
                 )
                 schedule.full_clean()
                 schedule.save()
+                AuditEvent.objects.create(
+                    action="schedule_created",
+                    actor_label=request.user.get_username(),
+                    details={
+                        "doctor_id": doctor.id, "schedule_id": schedule.id,
+                        "weekday": weekday, "start_time": start_time.isoformat(),
+                        "end_time": end_time.isoformat(), "slot_minutes": slot_minutes,
+                    },
+                )
                 message = "برنامه هفتگی پزشک با موفقیت ثبت شد."
             elif action in {"deactivate_schedule", "activate_schedule"}:
                 schedule = DoctorSchedule.objects.select_related("doctor").get(
@@ -319,6 +328,11 @@ def staff_schedule(request):
                     raise ValidationError("این برنامه با یک برنامه فعال دیگر هم‌پوشانی دارد و قابل فعال‌سازی نیست.")
                 schedule.is_active = action == "activate_schedule"
                 schedule.save(update_fields=["is_active"])
+                AuditEvent.objects.create(
+                    action="schedule_activated" if schedule.is_active else "schedule_deactivated",
+                    actor_label=request.user.get_username(),
+                    details={"doctor_id": schedule.doctor_id, "schedule_id": schedule.id},
+                )
                 message = (
                     "برنامه دوباره فعال شد."
                     if schedule.is_active
@@ -338,6 +352,14 @@ def staff_schedule(request):
                 )
                 timeoff.full_clean()
                 timeoff.save()
+                AuditEvent.objects.create(
+                    action="timeoff_created",
+                    actor_label=request.user.get_username(),
+                    details={
+                        "doctor_id": doctor.id, "timeoff_id": timeoff.id,
+                        "start": timeoff.start.isoformat(), "end": timeoff.end.isoformat(),
+                    },
+                )
                 affected = 0
                 existing = Appointment.objects.filter(
                     slot__doctor=doctor, cancelled=False,
