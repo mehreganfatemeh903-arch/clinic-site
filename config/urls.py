@@ -8,6 +8,7 @@ urlpatterns = [
     path("", views.index, name="home"),
     path("staff/", views.staff_dashboard, name="staff_dashboard"),
     path("staff/generate-slots/", views.staff_generate_slots, name="staff_generate_slots"),
+    path("staff/schedule/", views.staff_schedule, name="staff_schedule"),
     path("api/doctors/", views.doctors, name="doctors"),
     path("api/slots/", views.slots, name="slots"),
     path("api/book/", views.book_view, name="book"),
