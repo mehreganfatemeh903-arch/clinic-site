@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -195,7 +195,13 @@ def appointment_manage_action(request, token):
                 return JsonResponse({"error": "slot_taken"}, status=409)
             old_slot_id = appointment.slot_id
             appointment.slot = target
-            appointment.save(update_fields=["slot"])
+            try:
+                # The database uniqueness constraint is the final arbiter if a
+                # public booking races this reschedule after the availability check.
+                with transaction.atomic():
+                    appointment.save(update_fields=["slot"])
+            except IntegrityError:
+                return JsonResponse({"error": "slot_taken"}, status=409)
             AuditEvent.objects.create(action="booking_rescheduled", appointment=appointment, actor_label="patient",
                 details={"old_slot_id": old_slot_id, "new_slot_id": target.id})
             response = JsonResponse({"ok": True, "status": "rescheduled"})
