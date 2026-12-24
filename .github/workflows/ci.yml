@@ -3,12 +3,16 @@ on:
   push:
     branches: ["**"]
   pull_request:
-    branches: ["main", "commercial-release-audit"]
+    branches: ["**"]
 permissions:
   contents: read
+concurrency:
+  group: araman-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       DJANGO_SECRET_KEY: ci-only-not-for-production
       DJANGO_DEBUG: "True"
@@ -25,6 +29,7 @@ jobs:
           node-version: "20"
       - run: python -m pip install --upgrade pip
       - run: pip install -r requirements.txt
+      - run: python -m compileall -q booking config
       - run: node --check booking/static/booking/app.js
       - run: node --check booking/static/booking/smart-guide.js
       - run: node --check booking/static/booking/motion.js
