@@ -434,6 +434,10 @@ def staff_appointment_manage(request, appointment_id):
     status = 200
     if request.method == "POST":
         with transaction.atomic():
+            # Match the payment callback lock order to avoid payment/cancellation deadlocks.
+            list(Payment.objects.select_for_update().filter(
+                appointment_id=appointment_id
+            ).order_by("pk"))
             appointment = get_object_or_404(
                 Appointment.objects.select_for_update().select_related("slot", "slot__doctor"),
                 pk=appointment_id,
@@ -447,12 +451,40 @@ def staff_appointment_manage(request, appointment_id):
                 if action == "cancel":
                     appointment.cancelled = True
                     appointment.save(update_fields=["cancelled"])
+                    for payment in appointment.payments.filter(status="pending"):
+                        payment.status = "failed"
+                        payment.save(update_fields=["status"])
+                        AuditEvent.objects.create(
+                            action="payment_failed", appointment=appointment, payment=payment,
+                            actor_label=request.user.get_username()[:100],
+                            details={"source": "staff_cancellation"},
+                        )
                     AuditEvent.objects.create(
                         action="booking_cancelled", appointment=appointment,
                         actor_label=request.user.get_username()[:100],
                         details={"source": "staff_portal"},
                     )
                     message = "نوبت با موفقیت لغو شد."
+                elif action == "confirm_manual_payment":
+                    if request.POST.get("verified") != "yes":
+                        message, status = "برای ثبت پرداخت، تأیید بررسی رسید الزامی است.", 400
+                    else:
+                        pending = list(Payment.objects.filter(
+                            appointment=appointment, status="pending"
+                        ).order_by("-created_at"))
+                        if len(pending) != 1:
+                            message, status = "رکورد پرداخت در انتظار یکتا نیست؛ ابتدا مغایرت مالی را بررسی کنید.", 409
+                        else:
+                            payment = pending[0]
+                            payment.status = "paid"
+                            payment.paid_at = timezone.now()
+                            payment.save(update_fields=["status", "paid_at"])
+                            AuditEvent.objects.create(
+                                action="payment_paid", appointment=appointment, payment=payment,
+                                actor_label=request.user.get_username()[:100],
+                                details={"source": "manual_offline_verification"},
+                            )
+                            message = "پرداخت پس از بررسی دستی کارکنان ثبت و تأیید شد."
                 elif action == "reschedule":
                     try:
                         target = Slot.objects.select_related("doctor").get(
@@ -492,6 +524,7 @@ def staff_appointment_manage(request, appointment_id):
         pk=appointment_id,
     )
     has_paid = appointment.payments.filter(status="paid").exists()
+    pending_payment = appointment.payments.filter(status="pending").order_by("-created_at").first()
     candidates = Slot.objects.filter(
         doctor=appointment.slot.doctor, doctor__is_active=True,
         start__gt=timezone.now(), start__lt=timezone.now() + timedelta(days=14),
@@ -508,9 +541,9 @@ def staff_appointment_manage(request, appointment_id):
                 break
     return render(request, "booking/staff_appointment_manage.html", {
         "appointment": appointment, "has_paid": has_paid,
+        "pending_payment": pending_payment,
         "available_slots": available_slots, "message": message,
     }, status=status)
-
 
 @login_required
 @permission_required("booking.view_appointment", raise_exception=True)
