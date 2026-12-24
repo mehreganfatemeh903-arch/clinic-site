@@ -151,6 +151,24 @@ class DoctorSchedule(models.Model):
             models.UniqueConstraint(fields=["doctor", "weekday", "start_time"], name="unique_doctor_weekly_schedule"),
         ]
 
+    def clean(self):
+        super().clean()
+        if not self.is_active or not self.doctor_id or not self.start_time or not self.end_time:
+            return
+        conflicts = DoctorSchedule.objects.filter(
+            doctor_id=self.doctor_id,
+            weekday=self.weekday,
+            is_active=True,
+            start_time__lt=self.end_time,
+            end_time__gt=self.start_time,
+        )
+        if self.pk:
+            conflicts = conflicts.exclude(pk=self.pk)
+        if conflicts.exists():
+            raise ValidationError({
+                "start_time": "برنامه فعال این پزشک با بازه دیگری هم‌پوشانی دارد."
+            })
+
     def __str__(self):
         return f"{self.doctor} / {self.weekday} / {self.start_time}"
 
