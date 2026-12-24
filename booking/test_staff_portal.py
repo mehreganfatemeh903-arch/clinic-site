@@ -1,10 +1,10 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, time
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
-from .models import Appointment, Doctor, Slot
+from .models import Appointment, Doctor, DoctorSchedule, DoctorTimeOff, Slot
 
 
 class StaffPortalTests(TestCase):
@@ -50,6 +50,46 @@ class StaffPortalTests(TestCase):
         user = self.User.objects.create_user(username="visitor", password="safe-pass")
         self.client.force_login(user)
         self.assertEqual(self.client.get("/staff/").status_code, 403)
+
+    def test_reception_can_manage_weekly_schedule_without_admin_access(self):
+        self.client.force_login(self.reception)
+        response = self.client.get("/staff/schedule/")
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post("/staff/schedule/", {
+            "action": "add_schedule", "doctor": self.doctor.id, "weekday": 0,
+            "start_time": "09:00", "end_time": "12:00", "slot_minutes": 30,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(DoctorSchedule.objects.filter(doctor=self.doctor, weekday=0).exists())
+
+    def test_reception_can_record_time_off_and_public_slots_are_blocked(self):
+        self.client.force_login(self.reception)
+        start = timezone.localtime(timezone.now() + timedelta(days=4)).replace(hour=9, minute=0, second=0, microsecond=0)
+        end = start + timedelta(hours=2)
+        response = self.client.post("/staff/schedule/", {
+            "action": "add_timeoff", "doctor": self.doctor.id,
+            "start": start.strftime("%Y-%m-%dT%H:%M"),
+            "end": end.strftime("%Y-%m-%dT%H:%M"), "reason": "مرخصی آزمایشی",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(DoctorTimeOff.objects.filter(doctor=self.doctor).exists())
+
+    def test_doctor_cannot_manage_clinic_schedule(self):
+        self.client.force_login(self.doctor_user)
+        self.assertEqual(self.client.get("/staff/schedule/").status_code, 403)
+
+    def test_overlapping_weekly_schedule_is_rejected(self):
+        DoctorSchedule.objects.create(
+            doctor=self.doctor, weekday=0, start_time=time(9, 0),
+            end_time=time(11, 0), slot_minutes=30,
+        )
+        self.client.force_login(self.reception)
+        response = self.client.post("/staff/schedule/", {
+            "action": "add_schedule", "doctor": self.doctor.id, "weekday": 0,
+            "start_time": "10:00", "end_time": "12:00", "slot_minutes": 30,
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(DoctorSchedule.objects.filter(doctor=self.doctor).count(), 1)
 
     def test_role_setup_is_repeatable(self):
         call_command("setup_clinic_roles")
