@@ -40,6 +40,7 @@ class StaffPortalTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Own Patient")
         self.assertNotContains(response, "Other Patient")
+        self.assertNotContains(response, "مدیریت نوبت")
 
     def test_unlinked_doctor_is_denied(self):
         self.doctor.user = None
