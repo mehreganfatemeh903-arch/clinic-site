@@ -1,0 +1,194 @@
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+
+import django
+
+django.setup()
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.core.management import call_command
+from django.db import connections
+
+from booking.models import Doctor, DoctorSchedule
+
+from playwright.sync_api import sync_playwright
+
+
+BASE_URL = "http://127.0.0.1:8765"
+
+
+def require(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def assert_no_horizontal_overflow(page, widths):
+    for width in widths:
+        page.set_viewport_size({"width": width, "height": 844})
+        page.wait_for_timeout(100)
+        dimensions = page.evaluate(
+            "() => ({viewport: window.innerWidth, document: document.documentElement.scrollWidth})"
+        )
+        require(
+            dimensions["document"] <= dimensions["viewport"],
+            f"Horizontal overflow at {width}px: {dimensions}",
+        )
+
+
+def prepare_demo_database():
+    call_command("migrate", interactive=False, verbosity=0)
+    call_command("setup_clinic_roles", verbosity=0)
+    call_command("seed_demo", verbosity=0)
+
+    reception_group = Group.objects.get(name="Clinic Reception")
+    user, _ = get_user_model().objects.get_or_create(username="browser-reception")
+    user.is_active = True
+    user.set_password("Browser-Test-Only-Password-123!")
+    user.save()
+    user.groups.set([reception_group])
+
+    doctor, _ = Doctor.objects.get_or_create(
+        name="Browser Acceptance Doctor",
+        defaults={"specialty": "آزمون مرورگر"},
+    )
+    existing_days = set(
+        DoctorSchedule.objects.filter(doctor=doctor).values_list("weekday", flat=True)
+    )
+    weekday = next((day for day in range(7) if day not in existing_days), 0)
+    connections.close_all()
+    return doctor.pk, weekday
+
+
+def wait_for_server(server):
+    for _ in range(60):
+        if server.poll() is not None:
+            raise RuntimeError("Django runserver exited before becoming ready.")
+        try:
+            with urlopen(BASE_URL + "/", timeout=1) as response:
+                if response.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.5)
+    raise RuntimeError("Django runserver did not become ready within 30 seconds.")
+
+
+def run_browser_acceptance(doctor_id, weekday):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        try:
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            response = page.goto(BASE_URL + "/")
+            require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
+            page.locator("#doctor-showcase .doctor-card").first.wait_for()
+            page.wait_for_function(
+                "() => document.querySelector('#theme-toggle')?.getAttribute('aria-label') === 'فعال‌سازی حالت تاریک'"
+            )
+            assert_no_horizontal_overflow(page, [320, 360, 390, 430, 768, 1024, 1440])
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            toggle = page.locator("#mobile-menu-toggle")
+            toggle.click()
+            require(toggle.get_attribute("aria-expanded") == "true", "Mobile menu did not open.")
+            page.keyboard.press("Escape")
+            require(toggle.get_attribute("aria-expanded") == "false", "Escape did not close the mobile menu.")
+
+            page.locator("#theme-toggle").click()
+            require(page.locator("html").get_attribute("data-theme") == "dark", "Dark theme did not activate.")
+            page.locator("#theme-toggle").click()
+
+            page.set_viewport_size({"width": 1280, "height": 900})
+            page.locator("#stage .doc").first.click()
+            page.locator("#next").click()
+            page.locator("#stage .row button").first.click()
+            page.locator("#next").click()
+            page.locator("#stage .row").first.locator("button").first.click()
+            page.locator("#stage .row").nth(1).locator("button").first.click()
+            page.locator("#next").click()
+            page.locator("#stage input").nth(0).fill("Browser Acceptance Patient")
+            page.locator("#stage input").nth(1).fill("09120000000")
+            page.locator("#next").click()
+
+            if settings.PAYMENT_TEST_MODE:
+                page.get_by_text("این درگاه بانکی واقعی نیست").wait_for()
+                assert_no_horizontal_overflow(page, [320, 360, 390, 768])
+                page.get_by_role("button", name="شبیه‌سازی موفق").click()
+                page.get_by_text("پرداخت آزمایشی موفق بود").wait_for()
+                assert_no_horizontal_overflow(page, [320, 390, 768])
+            else:
+                page.get_by_text("مدیریت نوبت شما").wait_for()
+
+            manage_path = page.locator('a[href^="/appointment/manage/"]').first.get_attribute("href")
+            require(bool(manage_path), "Patient appointment-management link was not rendered.")
+            manage_response = page.goto(BASE_URL + manage_path)
+            require(manage_response is not None and manage_response.status == 200, "Patient page did not return HTTP 200.")
+            require(
+                "no-store" in manage_response.headers.get("cache-control", "").lower(),
+                "Patient page is missing no-store cache protection.",
+            )
+            require(
+                manage_response.headers.get("referrer-policy") == "no-referrer",
+                "Patient page is missing no-referrer protection.",
+            )
+            page.get_by_text("مدیریت نوبت شما").wait_for()
+            assert_no_horizontal_overflow(page, [320, 360, 390, 768])
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            login = page.goto(BASE_URL + "/accounts/login/")
+            require(login is not None and login.status == 200, "Staff login did not return HTTP 200.")
+            page.locator("#id_username").fill("browser-reception")
+            page.locator("#id_password").fill("Browser-Test-Only-Password-123!")
+            page.locator('form button[type="submit"]').click()
+            page.wait_for_url("**/staff/")
+            page.get_by_role("heading", name="پنل پذیرش").wait_for()
+            assert_no_horizontal_overflow(page, [320, 360, 390, 768, 1024])
+
+            page.goto(BASE_URL + "/staff/schedule/")
+            page.get_by_role("heading", name="برنامه کاری و مرخصی پزشکان").wait_for()
+            assert_no_horizontal_overflow(page, [320, 360, 390, 768])
+            page.locator("#schedule-doctor").select_option(str(doctor_id))
+            page.locator("#weekday").select_option(str(weekday))
+            page.locator("#start-time").fill("08:00")
+            page.locator("#end-time").fill("12:00")
+            page.locator("#slot-minutes").fill("30")
+            page.locator(".schedule-form button[type='submit']").click()
+            page.get_by_text("برنامه هفتگی پزشک با موفقیت ثبت شد.").wait_for()
+            print("Browser acceptance passed: responsive layouts, mobile navigation, theme, booking, private follow-up, reception login, and schedule creation.")
+        finally:
+            browser.close()
+
+
+def main():
+    doctor_id, weekday = prepare_demo_database()
+    env = os.environ.copy()
+    server = subprocess.Popen(
+        [sys.executable, "manage.py", "runserver", "127.0.0.1:8765", "--noreload"],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.STDOUT,
+    )
+    try:
+        wait_for_server(server)
+        run_browser_acceptance(doctor_id, weekday)
+    finally:
+        if server.poll() is None:
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    main()
