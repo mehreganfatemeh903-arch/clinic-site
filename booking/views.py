@@ -333,10 +333,19 @@ def staff_schedule(request):
                 )
                 timeoff.full_clean()
                 timeoff.save()
-                affected = Appointment.objects.filter(
+                affected = 0
+                existing = Appointment.objects.filter(
                     slot__doctor=doctor, cancelled=False,
-                    slot__start__gte=start, slot__start__lt=end,
-                ).count()
+                ).select_related("slot")
+                for booked in existing:
+                    local_start = timezone.localtime(booked.slot.start)
+                    rule = DoctorSchedule.objects.filter(
+                        doctor=doctor, weekday=local_start.weekday(),
+                        start_time__lte=local_start.time(), end_time__gt=local_start.time(),
+                    ).order_by("start_time").first()
+                    slot_end = booked.slot.start + timedelta(minutes=rule.slot_minutes if rule else 1)
+                    if booked.slot.start < end and slot_end > start:
+                        affected += 1
                 message = "مرخصی ثبت شد."
                 if affected:
                     message += f" هشدار: {affected} نوبت فعال در این بازه وجود دارد و باید جداگانه تعیین تکلیف شوند."
