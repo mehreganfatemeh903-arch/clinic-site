@@ -168,8 +168,15 @@ class StaffPortalTests(TestCase):
             f"/staff/appointments/{self.own_appointment.id}/", {"action": "cancel"}
         )
         self.assertEqual(response.status_code, 409)
+        target = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=7))
+        response = self.client.post(
+            f"/staff/appointments/{self.own_appointment.id}/",
+            {"action": "reschedule", "slot": target.id},
+        )
+        self.assertEqual(response.status_code, 409)
         self.own_appointment.refresh_from_db()
         self.assertFalse(self.own_appointment.cancelled)
+        self.assertEqual(self.own_appointment.slot_id, self.own_slot.id)
 
     def test_doctor_cannot_open_staff_appointment_management(self):
         self.client.force_login(self.doctor_user)
