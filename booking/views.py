@@ -348,7 +348,7 @@ def staff_schedule(request):
                         doctor=doctor, weekday=local_start.weekday(),
                         start_time__lte=local_start.time(), end_time__gt=local_start.time(),
                     ).order_by("start_time").first()
-                    slot_end = booked.slot.start + timedelta(minutes=rule.slot_minutes if rule else 1)
+                    slot_end = booked.slot.start + timedelta(minutes=rule.slot_minutes if rule else 30)
                     if booked.slot.start < end and slot_end > start:
                         affected += 1
                 message = "مرخصی ثبت شد."
