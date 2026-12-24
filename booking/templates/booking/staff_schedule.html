@@ -21,8 +21,8 @@
 <label for="timeoff-doctor">پزشک</label><select id="timeoff-doctor" name="doctor" required>{% for doctor in doctors %}<option value="{{ doctor.id }}">{{ doctor.name }} — {{ doctor.specialty }}</option>{% endfor %}</select>
 <label for="timeoff-start">از تاریخ و ساعت</label><input id="timeoff-start" name="start" type="datetime-local" required><label for="timeoff-end">تا تاریخ و ساعت</label><input id="timeoff-end" name="end" type="datetime-local" required>
 <label for="timeoff-reason">توضیح (اختیاری)</label><input id="timeoff-reason" name="reason" maxlength="200" type="text"><button class="btn pri" type="submit">ثبت مرخصی</button></form>
-<div class="table-scroll"><table><thead><tr><th>پزشک</th><th>شروع</th><th>پایان</th><th>توضیح</th></tr></thead><tbody>
-{% for item in timeoffs %}<tr><td>{{ item.doctor.name }}</td><td>{{ item.start|date:"Y/m/d H:i" }}</td><td>{{ item.end|date:"Y/m/d H:i" }}</td><td>{{ item.reason|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4" class="table-empty">مرخصی آینده‌ای ثبت نشده است.</td></tr>{% endfor %}
+<div class="table-scroll"><table><thead><tr><th>پزشک</th><th>شروع</th><th>پایان</th><th>توضیح</th><th>عملیات</th></tr></thead><tbody>
+{% for item in timeoffs %}<tr><td>{{ item.doctor.name }}</td><td>{{ item.start|date:"Y/m/d H:i" }}</td><td>{{ item.end|date:"Y/m/d H:i" }}</td><td>{{ item.reason|default:"—" }}</td><td><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="cancel_timeoff"><input type="hidden" name="timeoff" value="{{ item.id }}"><button class="btn" type="submit">لغو مرخصی</button></form></td></tr>{% empty %}<tr><td colspan="5" class="table-empty">مرخصی آینده‌ای ثبت نشده است.</td></tr>{% endfor %}
 </tbody></table></div></section>
 <div class="staff-links"><a class="btn" href="{% url 'staff_dashboard' %}">بازگشت به پنل</a><a class="btn" href="/">بازگشت به سایت</a></div>
 </section></main></body></html>
