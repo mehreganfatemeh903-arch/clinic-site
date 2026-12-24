@@ -29,7 +29,7 @@ DOCTOR_GROUP = "Clinic Doctor"
 
 @ensure_csrf_cookie
 def index(request):
-    return render(request, "booking/index.html")
+    return render(request, "booking/index.html", {"payment_test_mode": settings.PAYMENT_TEST_MODE})
 
 
 @require_GET
