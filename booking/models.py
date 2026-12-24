@@ -103,14 +103,21 @@ def validate_public_slot(slot, now=None):
 
 
 def book(slot, patient_name, phone, visit_type):
-    validate_public_slot(slot)
-    item = Appointment(slot=slot, patient_name=patient_name, phone=phone, visit_type=visit_type)
-    item.full_clean(validate_constraints=False)
     try:
         with transaction.atomic():
+            # Serialize booking against concurrent schedule/time-off changes for this doctor.
+            Doctor.objects.select_for_update().get(pk=slot.doctor_id)
+            locked_slot = Slot.objects.select_for_update().select_related("doctor").get(pk=slot.pk)
+            validate_public_slot(locked_slot)
+            item = Appointment(
+                slot=locked_slot, patient_name=patient_name, phone=phone, visit_type=visit_type
+            )
+            item.full_clean(validate_constraints=False)
             item.save()
     except IntegrityError:
         raise ValidationError("This time is already booked.")
+    except Slot.DoesNotExist:
+        raise ValidationError("This time is no longer available.")
     return item
 
 
