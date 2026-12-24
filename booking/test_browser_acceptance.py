@@ -1,5 +1,6 @@
 import unittest
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management import call_command
@@ -87,7 +88,7 @@ class AramanBrowserAcceptanceTests(StaticLiveServerTestCase):
         self.page.locator("#stage input").nth(1).fill("09120000000")
         self.page.locator("#next").click()
 
-        if self.settings.PAYMENT_TEST_MODE:
+        if settings.PAYMENT_TEST_MODE:
             self.page.get_by_text("این درگاه بانکی واقعی نیست").wait_for()
             self.assert_no_horizontal_overflow([320, 360, 390, 768])
             self.page.get_by_role("button", name="شبیه‌سازی موفق").click()
