@@ -2,8 +2,8 @@
 "use strict";
 const $ = (i) => document.getElementById(i);
 const S = {}; let step = 0, filter = "ALL", docs = [], slots = [];
-const TITLES = ["\u0627\u0646\u062a\u062e\u0627\u0628 \u067e\u0632\u0634\u06a9", "\u0646\u0648\u0639 \u0648\u06cc\u0632\u06cc\u062a", "\u0631\u0648\u0632 \u0648 \u0633\u0627\u0639\u062a", "\u0645\u0634\u062e\u0635\u0627\u062a \u0628\u06cc\u0645\u0627\u0631"];
-const TYPES = [["inperson", "\u062d\u0636\u0648\u0631\u06cc"], ["video", "\u0622\u0646\u0644\u0627\u06cc\u0646 \u062a\u0635\u0648\u06cc\u0631\u06cc"], ["text", "\u0622\u0646\u0644\u0627\u06cc\u0646 \u0645\u062a\u0646\u06cc"]];
+const TITLES = ["\u0627\u0646\u062a\u062e\u0627\u0628 \u067e\u0632\u0634\u06a9", "\u0627\u0646\u062a\u062e\u0627\u0628 \u0634\u06cc\u0648\u0647 \u0648\u06cc\u0632\u06cc\u062a", "\u0627\u0646\u062a\u062e\u0627\u0628 \u0631\u0648\u0632 \u0648 \u0633\u0627\u0639\u062a", "\u0645\u0634\u062e\u0635\u0627\u062a \u0628\u06cc\u0645\u0627\u0631"];
+const TYPES = [["inperson", "\u0648\u06cc\u0632\u06cc\u062a \u062d\u0636\u0648\u0631\u06cc"], ["video", "\u062f\u0631\u062e\u0648\u0627\u0633\u062a \u0645\u0634\u0627\u0648\u0631\u0647 \u062a\u0635\u0648\u06cc\u0631\u06cc"], ["text", "\u062f\u0631\u062e\u0648\u0627\u0633\u062a \u0645\u0634\u0627\u0648\u0631\u0647 \u0645\u062a\u0646\u06cc"]];
 const initials = (name) => String(name || "").trim().slice(0, 1) || "پ";
 const el = (t, x, c) => { const e = document.createElement(t); e.textContent = x || ""; e.className = c || ""; return e; };
 const opt = (x, on, fn, c) => { const b = el("button", x, (c || "") + (on ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", String(!!on)); b.onclick = fn; return b; };
@@ -35,7 +35,7 @@ function renderDoctorShowcase() {
     avatar.setAttribute("aria-hidden", "true");
     const meta = el("div", "", "doctor-meta");
     meta.append(el("span", "\u067e\u0632\u0634\u06a9"), el("h3", d.name), el("p", d.specialty));
-    const action = opt("\u0645\u0634\u0627\u0647\u062f\u0647 \u0646\u0648\u0628\u062a\u200c\u0647\u0627", false, () => {
+    const action = opt("\u0631\u0632\u0631\u0648 \u0646\u0648\u0628\u062a \u0628\u0627 \u0627\u06cc\u0646 \u067e\u0632\u0634\u06a9", false, () => {
       pickDoc(d.id); step = 1; draw(); $("book").scrollIntoView({behavior:"smooth",block:"start"});
     }, "doctor-action");
     card.append(avatar, meta, action); host.append(card);
@@ -77,7 +77,14 @@ function draw() {
       b.append(avatar, copy); g.append(b); });
     st.append(g);
   }
-  if (step === 1) { const r = el("div", "", "row"); TYPES.forEach((t) => r.append(opt(t[1], S.type === t[0], () => pick("type", t[0])))); st.append(r); }
+  if (step === 1) {
+    const selectedDoctor = docById(S.doc);
+    if (selectedDoctor) st.append(el("p", "\u067e\u0632\u0634\u06a9 " + selectedDoctor.name + " \u0627\u0646\u062a\u062e\u0627\u0628 \u0634\u062f\u0647 \u0627\u0633\u062a\u061b \u0628\u0631\u0627\u06cc \u062f\u06cc\u062f\u0646 \u0632\u0645\u0627\u0646\u200c\u0647\u0627\u06cc \u0642\u0627\u0628\u0644 \u0631\u0632\u0631\u0648\u060c \u0634\u06cc\u0648\u0647 \u0648\u06cc\u0632\u06cc\u062a \u0631\u0627 \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f.", "booking-context-note"));
+    const r = el("div", "", "row");
+    TYPES.forEach((t) => r.append(opt(t[1], S.type === t[0], () => pick("type", t[0]))));
+    st.append(r);
+    st.append(el("p", "\u062f\u0631\u062e\u0648\u0627\u0633\u062a\u200c\u0647\u0627\u06cc \u0645\u0634\u0627\u0648\u0631\u0647 \u062a\u0635\u0648\u06cc\u0631\u06cc \u0648 \u0645\u062a\u0646\u06cc \u067e\u0633 \u0627\u0632 \u062b\u0628\u062a \u062a\u0648\u0633\u0637 \u067e\u0630\u06cc\u0631\u0634 \u0647\u0645\u0627\u0647\u0646\u06af \u0645\u06cc\u200c\u0634\u0648\u0646\u062f\u061b \u062a\u0645\u0627\u0633 \u06cc\u0627 \u06af\u0641\u062a\u200c\u0648\u06af\u0648 \u062f\u0631 \u062e\u0648\u062f \u0633\u0627\u06cc\u062a \u0627\u0646\u062c\u0627\u0645 \u0646\u0645\u06cc\u200c\u0634\u0648\u062f.", "booking-service-note"));
+  }
   if (step === 2) {
     if (!slots.length) st.append(el("p", "\u0641\u0639\u0644\u0627\u064b \u0632\u0645\u0627\u0646 \u0622\u0632\u0627\u062f\u06cc \u0628\u0631\u0627\u06cc \u0627\u06cc\u0646 \u067e\u0632\u0634\u06a9 \u0646\u06cc\u0633\u062a."));
     const r = el("div", "", "row");
