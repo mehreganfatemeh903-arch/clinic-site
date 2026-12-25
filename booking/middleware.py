@@ -1,6 +1,6 @@
 import hashlib
 from django.core.cache import cache
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 
 
 class RequestSecurityMiddleware:
@@ -22,7 +22,7 @@ class RequestSecurityMiddleware:
         path = request.path
         auth_post = request.method == "POST" and path in self.AUTH_POST_PATHS
         guide_post = request.method == "POST" and path == "/api/guide/"
-        protected = path == "/api/book/" or path.startswith("/appointment/manage/") or (
+        protected = path in {"/api/book/", "/contact/"} or path.startswith("/appointment/manage/") or (
             path.startswith("/payment/mock/") and path.endswith("/result/")
         ) or auth_post or guide_post
         if protected:
@@ -39,6 +39,8 @@ class RequestSecurityMiddleware:
                 digest = hashlib.sha256(address.encode("utf-8", "ignore")).hexdigest()[:24]
                 if path == "/api/book/":
                     bucket, limit = "book", self.BOOK_LIMIT
+                elif path == "/contact/":
+                    bucket, limit = "contact", 5
                 elif path == "/api/guide/":
                     bucket, limit = "guide", 20
                 elif path.startswith("/appointment/manage/"):
@@ -55,6 +57,8 @@ class RequestSecurityMiddleware:
                     cache.set(key, 1, timeout=self.WINDOW_SECONDS)
                     count = 1
                 if count > limit:
+                    if path == "/contact/":
+                        return HttpResponse("تعداد ارسال پیام بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.", status=429)
                     return JsonResponse({"error": "rate_limited"}, status=429)
 
         response = self.get_response(request)
