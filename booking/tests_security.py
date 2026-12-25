@@ -29,6 +29,10 @@ class RequestSecurityTests(TestCase):
         self.assertEqual(response.json(), {"status": "ok"})
         self.assertIn("no-store", response["Cache-Control"])
 
+    def test_static_assets_use_absolute_urls_on_nested_pages(self):
+        response = self.client.get("/")
+        self.assertContains(response, 'href="/static/booking/app.css"')
+
     def test_security_headers_are_present(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
