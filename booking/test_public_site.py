@@ -211,6 +211,7 @@ class PublicExperienceTests(TestCase):
         inquiry = ContactInquiry.objects.get(full_name="مراجع آزمایشی")
         self.assertEqual(inquiry.phone, "09125551234")
         self.assertTrue(inquiry.consent_at)
+        self.assertEqual(inquiry.consent_policy_version, settings.PRIVACY_POLICY_VERSION)
         self.assertEqual(inquiry.status, "new")
         self.assertNotContains(response, "ایمیل ارسال شد")
 
