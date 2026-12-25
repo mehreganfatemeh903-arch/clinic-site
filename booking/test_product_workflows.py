@@ -102,3 +102,63 @@ class ClinicProductWorkflowTests(TestCase):
         self.assertEqual(item.status, "pending")
         self.assertEqual(item.attempts, 1)
         self.assertIn("درگاه پیامک", item.last_error)
+
+    def test_reception_can_refer_checked_in_visit_to_active_doctor(self):
+        user = User.objects.create_user(username="reception-ref", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Reception")
+        user.groups.add(group)
+        self.slot.start = timezone.now() + timedelta(minutes=30)
+        self.slot.save(update_fields=["start"])
+        self.client.force_login(user)
+        self.client.get(reverse("reception_queue"))
+        visit = ClinicVisit.objects.get(appointment=self.appointment)
+        self.client.post(reverse("reception_queue"), {"visit": visit.pk, "action": "check_in"})
+        response = self.client.post(reverse("reception_queue"), {
+            "visit": visit.pk, "action": "refer", "doctor": self.other_doctor.pk,
+            "reception_note": "نیاز به بررسی تخصصی",
+        })
+        self.assertEqual(response.status_code, 200)
+        visit.refresh_from_db()
+        self.assertEqual(visit.referred_to, self.other_doctor)
+        self.assertEqual(visit.reception_note, "نیاز به بررسی تخصصی")
+
+    def test_referred_doctor_can_open_and_record_visit_note(self):
+        doctor_user = User.objects.create_user(username="referred-doctor", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Doctor")
+        doctor_user.groups.add(group)
+        self.other_doctor.user = doctor_user
+        self.other_doctor.save(update_fields=["user"])
+        visit = ClinicVisit.objects.create(appointment=self.appointment, status="waiting", referred_to=self.other_doctor)
+        self.client.force_login(doctor_user)
+        response = self.client.get(reverse("doctor_workspace"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "بیمار اول")
+        response = self.client.post(reverse("doctor_workspace"), {
+            "appointment": self.appointment.pk, "note": "بررسی ارجاع", "diagnosis": "نیازمند پیگیری",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(VisitNote.objects.filter(appointment=self.appointment, doctor=self.other_doctor).exists())
+
+    def test_patient_portal_links_to_private_appointment_management(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("patient_portal"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse("appointment_manage", args=[self.appointment.manage_token]))
+
+    def test_admin_can_approve_then_mark_refund_only_after_external_confirmation(self):
+        admin = User.objects.create_superuser(username="finance-admin", email="admin@example.com", password="Strong-pass-12345")
+        payment = Payment.objects.create(appointment=self.appointment, mode="full", amount=300000, status="paid")
+        refund = RefundRecord.objects.create(payment=payment, amount=100000, reason="درخواست بیمار")
+        self.client.force_login(admin)
+        response = self.client.post(reverse("process_refund", args=[refund.pk]), {"action": "approve"})
+        self.assertEqual(response.status_code, 302)
+        refund.refresh_from_db()
+        self.assertEqual(refund.status, "approved")
+        response = self.client.post(reverse("process_refund", args=[refund.pk]), {"action": "mark_refunded"})
+        self.assertEqual(response.status_code, 403)
+        response = self.client.post(reverse("process_refund", args=[refund.pk]), {
+            "action": "mark_refunded", "external_confirmed": "yes", "processor_note": "بازپرداخت بیرونی تأیید شد",
+        })
+        self.assertEqual(response.status_code, 302)
+        refund.refresh_from_db()
+        self.assertEqual(refund.status, "refunded")

@@ -13,6 +13,7 @@ urlpatterns = [
     path("finance/", product_views.finance_dashboard, name="finance_dashboard"),
     path("finance/invoices/create/", product_views.create_patient_invoice, name="create_patient_invoice"),
     path("finance/payments/<int:payment_id>/refund/", product_views.request_refund, name="request_refund"),
+    path("finance/refunds/<int:refund_id>/process/", product_views.process_refund, name="process_refund"),
     path("about/", product_views.about_page, name="about"),
     path("services/", product_views.services_page, name="services"),
     path("contact/", product_views.contact_page, name="contact"),
