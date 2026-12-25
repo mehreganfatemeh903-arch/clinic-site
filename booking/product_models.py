@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -40,7 +41,7 @@ class ClinicVisit(models.Model):
         if not self.checked_in_at:
             self.checked_in_at = timezone.now()
             day_start = timezone.localtime(self.checked_in_at).replace(hour=0, minute=0, second=0, microsecond=0)
-            day_end = day_start + timezone.timedelta(days=1)
+            day_end = day_start + timedelta(days=1)
             last = ClinicVisit.objects.filter(checked_in_at__gte=day_start, checked_in_at__lt=day_end).exclude(queue_number__isnull=True).order_by("-queue_number").first()
             self.queue_number = (last.queue_number if last else 0) + 1
         self.status = "waiting"
