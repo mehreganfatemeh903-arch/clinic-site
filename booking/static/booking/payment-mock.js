@@ -18,7 +18,13 @@
       status.textContent = "در حال ثبت نتیجه پرداخت آزمایشی…";
 
       try {
-        const response = await fetch(form.action, {
+        // A hidden input named "action" shadows the form.action DOM property.
+        // Read the literal action attribute to avoid submitting to "[object HTMLInputElement]".
+        const endpoint = form.getAttribute("action");
+        if (!endpoint) {
+          throw new Error("نشانی ثبت نتیجه پرداخت در فرم موجود نیست.");
+        }
+        const response = await fetch(endpoint, {
           method: "POST",
           credentials: "same-origin",
           mode: "same-origin",
