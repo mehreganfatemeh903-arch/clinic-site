@@ -24,6 +24,7 @@ urlpatterns = [
     path("staff/schedule/", views.staff_schedule, name="staff_schedule"),
     path("staff/appointments/<int:appointment_id>/", views.staff_appointment_manage, name="staff_appointment_manage"),
     path("api/doctors/", views.doctors, name="doctors"),
+    path("api/guide/", views.smart_guide, name="smart_guide"),
     path("api/slots/", views.slots, name="slots"),
     path("api/book/", views.book_view, name="book"),
     path("reports/appointments.csv", views.appointment_report_csv, name="appointment_report_csv"),
