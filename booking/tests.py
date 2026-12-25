@@ -184,3 +184,23 @@ class AppointmentManageSecurityTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.appointment.refresh_from_db()
         self.assertEqual(self.appointment.slot_id, self.original_slot.id)
+
+
+
+class PublicDoctorDetailTests(TestCase):
+    def setUp(self):
+        self.doctor = Doctor.objects.create(name="پزشک صفحه عمومی", specialty="پزشکی عمومی")
+        self.url = reverse("doctor_detail", args=[self.doctor.pk])
+
+    def test_active_doctor_has_public_profile_and_booking_deep_link(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.doctor.name)
+        self.assertContains(response, self.doctor.specialty)
+        self.assertContains(response, f"/?doctor={self.doctor.pk}#book")
+
+    def test_inactive_or_missing_doctor_profile_is_not_public(self):
+        self.doctor.is_active = False
+        self.doctor.save(update_fields=["is_active"])
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.client.get(reverse("doctor_detail", args=[999999])).status_code, 404)
