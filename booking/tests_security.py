@@ -39,7 +39,7 @@ class RequestSecurityTests(TestCase):
         self.assertEqual(response["X-Frame-Options"], "DENY")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
         self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
- 
+
     def test_private_and_tokenized_routes_send_noindex_header(self):
         for path in (
             "/admin/login/", "/accounts/login/", "/staff/", "/doctor/",
@@ -72,6 +72,13 @@ class RequestSecurityTests(TestCase):
     def test_staff_login_is_rate_limited(self):
         responses = [
             self.client.post("/accounts/login/", {"username": "unknown", "password": "wrong"})
+            for _ in range(11)
+        ]
+        self.assertEqual(responses[-1].status_code, 429)
+
+    def test_password_reset_submission_is_rate_limited(self):
+        responses = [
+            self.client.post("/accounts/password_reset/", {"email": "unknown@example.test"})
             for _ in range(11)
         ]
         self.assertEqual(responses[-1].status_code, 429)
