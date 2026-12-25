@@ -214,8 +214,8 @@ class ContactInquiryAdmin(SuperuserOnlyAdmin):
     list_display = ("full_name", "phone", "email", "status", "created_at")
     list_filter = ("status", "created_at")
     search_fields = ("full_name", "phone", "email", "message")
-    readonly_fields = ("full_name", "email", "phone", "message", "consent_at", "created_at")
-    fields = ("full_name", "email", "phone", "message", "consent_at", "status", "created_at")
+    readonly_fields = ("full_name", "email", "phone", "message", "consent_at", "consent_policy_version", "created_at")
+    fields = ("full_name", "email", "phone", "message", "consent_at", "consent_policy_version", "status", "created_at")
     ordering = ("-created_at",)
 
     def has_add_permission(self, request):
