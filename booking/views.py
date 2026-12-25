@@ -261,9 +261,10 @@ def payment_mock_result(request, reference):
                 appointment.cancelled = True
                 appointment.save(update_fields=["cancelled"])
                 enqueue_appointment_sms(appointment, "cancelled")
-    return render(request, "booking/payment_result.html", {
-        "payment": payment,
-        "manage_url": reverse("appointment_manage", args=[appointment.manage_token]),
+    # Post/Redirect/Get: the result endpoint accepts POST only. Redirect the
+    # browser to the GET checkout URL, which renders the completed payment state.
+    return HttpResponse(status=303, headers={
+        "Location": reverse("payment_mock", args=[payment.reference]),
     })
 
 
