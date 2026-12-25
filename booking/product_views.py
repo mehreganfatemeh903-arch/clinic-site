@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from .models import Appointment, AuditEvent, Doctor, Payment, Slot, validate_public_slot
 from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord
 from .notifications import enqueue_appointment_sms
+from .product_forms import ContactInquiryForm
 
 
 def _role(user):
@@ -364,14 +365,28 @@ def services_page(request):
     })
 
 
+@never_cache
+@require_http_methods(["GET", "POST"])
 def contact_page(request):
     body = os.environ.get("CLINIC_CONTACT_TEXT", "").strip()[:2000] or (
         "برای هماهنگی نوبت، تغییر زمان یا پرسش درباره خدمات، از راه‌های ارتباطی رسمی ثبت‌شده توسط مرکز استفاده کنید."
     )
+    form = ContactInquiryForm(request.POST or None)
+    inquiry_saved = False
+    if request.method == "POST":
+        # Honeypot submissions receive a neutral confirmation but are never stored.
+        if request.POST.get("website", "").strip():
+            inquiry_saved = True
+        elif form.is_valid():
+            form.save()
+            inquiry_saved = True
+            form = ContactInquiryForm()
     return render(request, "booking/public_info.html", {
         "page_key": "contact", "page_title": "ارتباط با مرکز",
         "heading": "در ارتباط باشید", "body": body,
-        "notice": "اطلاعات تماس فقط از تنظیمات رسمی مرکز نمایش داده می‌شود؛ تا زمان ثبت آن، اطلاعات ساختگی منتشر نمی‌شود.",
+        "notice": "پیام‌های ثبت‌شده فقط در صندوق پیگیری مدیریت سامانه نگهداری می‌شوند؛ ثبت پیام به معنی ارسال ایمیل یا پیامک نیست.",
+        "contact_form": form,
+        "inquiry_saved": inquiry_saved,
     })
 
 
