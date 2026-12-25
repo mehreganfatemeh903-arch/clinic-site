@@ -6,6 +6,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from .models import Appointment, Doctor, Payment, Slot
+from .product_models import NotificationOutbox
 
 
 @override_settings(
@@ -92,6 +93,7 @@ class TestPaymentFlow(TestCase):
         payment.refresh_from_db()
         self.assertEqual(payment.status, "paid")
         self.assertIsNotNone(payment.paid_at)
+        self.assertTrue(NotificationOutbox.objects.filter(recipient=appointment.phone, body__contains="پرداخت").exists())
 
         second = self.client.post(url, {"action": "fail"})
         self.assertEqual(second.status_code, 200)

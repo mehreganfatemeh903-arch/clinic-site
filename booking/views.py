@@ -139,12 +139,14 @@ def payment_mock_result(request, reference):
                 payment.paid_at = timezone.now()
                 payment.save(update_fields=["status", "paid_at"])
                 AuditEvent.objects.create(action="payment_paid", appointment=appointment, payment=payment)
+                enqueue_appointment_sms(appointment, "payment_confirmed")
             else:
                 payment.status = "failed"
                 payment.save(update_fields=["status"])
                 AuditEvent.objects.create(action="payment_failed", appointment=appointment, payment=payment)
                 appointment.cancelled = True
                 appointment.save(update_fields=["cancelled"])
+                enqueue_appointment_sms(appointment, "cancelled")
     return render(request, "booking/payment_result.html", {
         "payment": payment,
         "manage_url": reverse("appointment_manage", args=[appointment.manage_token]),
@@ -485,6 +487,7 @@ def staff_appointment_manage(request, appointment_id):
                         actor_label=request.user.get_username()[:100],
                         details={"source": "staff_portal"},
                     )
+                    enqueue_appointment_sms(appointment, "cancelled")
                     message = "نوبت با موفقیت لغو شد."
                 elif action == "confirm_manual_payment":
                     if request.POST.get("verified") != "yes":
@@ -505,6 +508,7 @@ def staff_appointment_manage(request, appointment_id):
                                 actor_label=request.user.get_username()[:100],
                                 details={"source": "manual_offline_verification"},
                             )
+                            enqueue_appointment_sms(appointment, "payment_confirmed")
                             message = "پرداخت پس از بررسی دستی کارکنان ثبت و تأیید شد."
                 elif action == "reschedule":
                     try:
@@ -536,6 +540,7 @@ def staff_appointment_manage(request, appointment_id):
                                     actor_label=request.user.get_username()[:100],
                                     details={"source": "staff_portal", "old_slot_id": old_slot_id, "new_slot_id": target.id},
                                 )
+                                enqueue_appointment_sms(appointment, "rescheduled")
                                 message = "زمان نوبت با موفقیت تغییر کرد."
                 else:
                     message, status = "درخواست نامعتبر است.", 400

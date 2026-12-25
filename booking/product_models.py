@@ -3,6 +3,8 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
+from django.db.models import Q, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from .models import Appointment, Doctor, Payment
@@ -97,9 +99,18 @@ class PatientInvoice(models.Model):
         super().save(*args, **kwargs)
 
     @property
+    def paid_amount(self):
+        payments = self.appointment.payments.filter(status="paid").annotate(
+            refunded=Coalesce(
+                Sum("refund_records__amount", filter=Q(refund_records__status="refunded")),
+                0,
+            )
+        )
+        return sum(max(0, payment.amount - payment.refunded) for payment in payments)
+
+    @property
     def balance(self):
-        paid = self.appointment.payments.filter(status="paid").aggregate(value=models.Sum("amount"))["value"] or 0
-        return max(0, self.total - paid)
+        return max(0, self.total - self.paid_amount)
 
 
 class RefundRecord(models.Model):

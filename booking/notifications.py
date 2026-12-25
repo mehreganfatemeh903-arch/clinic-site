@@ -12,6 +12,7 @@ def enqueue_appointment_sms(appointment, event):
         "rescheduled": f"زمان نوبت شما به {when} تغییر یافت.",
         "checked_in": "حضور شما در مرکز ثبت شد و در صف پذیرش قرار گرفتید.",
         "referred": "پرونده شما برای بررسی بیشتر به پزشک دیگری ارجاع شد.",
+        "payment_confirmed": "پرداخت نوبت شما پس از بررسی تأیید شد.",
     }
     body = messages.get(event)
     if not body or not appointment.phone:

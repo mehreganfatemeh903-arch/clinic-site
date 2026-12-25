@@ -91,11 +91,14 @@ class ClinicProductWorkflowTests(TestCase):
         response = self.client.post(reverse("doctor_workspace"), {"appointment": other_appointment.pk, "note": "unauthorized"})
         self.assertEqual(response.status_code, 403)
 
-    def test_invoice_calculates_total_and_balance_from_confirmed_payments(self):
+    def test_invoice_balance_reflects_completed_refunds(self):
         invoice = PatientInvoice.objects.create(appointment=self.appointment, subtotal=500000, discount=50000, status="issued")
         self.assertEqual(invoice.total, 450000)
-        Payment.objects.create(appointment=self.appointment, mode="deposit", amount=100000, status="paid")
+        payment = Payment.objects.create(appointment=self.appointment, mode="deposit", amount=100000, status="paid")
         self.assertEqual(invoice.balance, 350000)
+        RefundRecord.objects.create(payment=payment, amount=25000, reason="استرداد جزئی", status="refunded")
+        self.assertEqual(invoice.paid_amount, 75000)
+        self.assertEqual(invoice.balance, 375000)
 
     def test_refund_request_cannot_exceed_payment_amount(self):
         payment = Payment.objects.create(appointment=self.appointment, mode="full", amount=300000, status="paid")
@@ -129,6 +132,20 @@ class ClinicProductWorkflowTests(TestCase):
         self.assertEqual(visit.referred_to, self.other_doctor)
         self.assertEqual(visit.reception_note, "نیاز به بررسی تخصصی")
 
+    def test_original_doctor_loses_access_after_case_is_referred(self):
+        doctor_user = User.objects.create_user(username="original-doctor", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Doctor")
+        doctor_user.groups.add(group)
+        self.doctor.user = doctor_user
+        self.doctor.save(update_fields=["user"])
+        ClinicVisit.objects.create(appointment=self.appointment, status="waiting", referred_to=self.other_doctor)
+        self.client.force_login(doctor_user)
+        response = self.client.get(reverse("doctor_workspace"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "بیمار اول")
+        response = self.client.post(reverse("doctor_workspace"), {"appointment": self.appointment.pk, "note": "دسترسی قدیمی"})
+        self.assertEqual(response.status_code, 403)
+
     def test_referred_doctor_can_open_and_record_visit_note(self):
         doctor_user = User.objects.create_user(username="referred-doctor", password="Strong-pass-12345")
         group, _ = Group.objects.get_or_create(name="Clinic Doctor")
@@ -145,6 +162,15 @@ class ClinicProductWorkflowTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertTrue(VisitNote.objects.filter(appointment=self.appointment, doctor=self.other_doctor).exists())
+
+    def test_reception_cancellation_enqueues_patient_notification(self):
+        user = User.objects.create_user(username="reception-cancel", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Reception")
+        user.groups.add(group)
+        self.client.force_login(user)
+        response = self.client.post(reverse("staff_appointment_manage", args=[self.appointment.pk]), {"action": "cancel"})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(NotificationOutbox.objects.filter(recipient=self.appointment.phone, body__contains="لغو شد").exists())
 
     def test_patient_portal_links_to_private_appointment_management(self):
         self.client.force_login(self.user)

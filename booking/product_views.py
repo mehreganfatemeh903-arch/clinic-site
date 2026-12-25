@@ -2,6 +2,7 @@ from datetime import timedelta
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -103,9 +104,10 @@ def doctor_workspace(request):
     message = ""
     if request.method == "POST":
         appointment = get_object_or_404(Appointment, pk=request.POST.get("appointment"), cancelled=False)
-        visit = ClinicVisit.objects.filter(appointment=appointment, referred_to=doctor).first()
-        if appointment.slot.doctor_id != doctor.pk and not visit:
-            raise PermissionDenied("این پرونده به پزشک دیگری اختصاص دارد.")
+        visit = ClinicVisit.objects.filter(appointment=appointment).first()
+        assigned_doctor_id = visit.referred_to_id if visit and visit.referred_to_id else appointment.slot.doctor_id
+        if assigned_doctor_id != doctor.pk:
+            raise PermissionDenied("این پرونده در حال حاضر به پزشک دیگری اختصاص دارد.")
         note = request.POST.get("note", "").strip()
         if not note:
             message = "یادداشت ویزیت نمی‌تواند خالی باشد."
@@ -120,8 +122,11 @@ def doctor_workspace(request):
 
 
 def models_q_for_doctor(doctor):
-    from django.db.models import Q
-    return Q(slot__doctor=doctor) | Q(clinic_visit__referred_to=doctor)
+    # A referral transfers the active assignment to the receiving doctor.
+    original_assignment = Q(slot__doctor=doctor) & (
+        Q(clinic_visit__isnull=True) | Q(clinic_visit__referred_to__isnull=True)
+    )
+    return original_assignment | Q(clinic_visit__referred_to=doctor)
 
 
 @login_required
