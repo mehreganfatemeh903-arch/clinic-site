@@ -143,6 +143,7 @@ def finance_dashboard(request):
         raise PermissionDenied("فقط مدیر سامانه به گزارش مالی دسترسی دارد.")
     invoices = PatientInvoice.objects.select_related("appointment", "appointment__slot__doctor").order_by("-created_at")[:200]
     refunds = RefundRecord.objects.select_related("payment", "payment__appointment").order_by("-created_at")[:200]
+    appointments = Appointment.objects.select_related("slot", "slot__doctor").order_by("-slot__start")[:200]
     paid_payments = Payment.objects.filter(status="paid").annotate(
         refunded=Coalesce(
             Sum("refund_records__amount", filter=Q(refund_records__status="refunded")),
@@ -153,7 +154,7 @@ def finance_dashboard(request):
     refunded_total = sum(item.refunded for item in paid_payments)
     net_paid_total = max(0, paid_total - refunded_total)
     return render(request, "booking/finance_dashboard.html", {
-        "invoices": invoices, "refunds": refunds,
+        "invoices": invoices, "refunds": refunds, "appointments": appointments,
         "paid_total": paid_total, "refunded_total": refunded_total,
         "net_paid_total": net_paid_total,
     })
