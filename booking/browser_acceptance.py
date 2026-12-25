@@ -97,7 +97,7 @@ def run_browser_acceptance(doctor_id, weekday):
             def track_relevant_response(response):
                 if "/api/doctors/" in response.url:
                     doctor_api_statuses.append(response.status)
-                if "app.js" in response.url or "/api/doctors/" in response.url or "/api/guide/" in response.url:
+                if "app.js" in response.url or "smart-guide.js" in response.url or "/api/doctors/" in response.url or "/api/guide/" in response.url:
                     print(f"Browser response {response.status}: {response.url}", flush=True)
             page.on("response", track_relevant_response)
             print("Browser step: opening homepage.", flush=True)
@@ -128,14 +128,25 @@ def run_browser_acceptance(doctor_id, weekday):
             require(guide_state["field"]["width"] > 0 and guide_state["field"]["height"] > 0,
                     f"Smart guide field has no visible layout box: {guide_state}")
             print("Browser step: smart guide field is visible.", flush=True)
-            page.locator("#smart-guide-question").fill("چطور نوبت رزرو کنم؟", timeout=8000)
+            guide_field = page.locator("#smart-guide-question")
+            guide_field.scroll_into_view_if_needed(timeout=5000)
+            guide_field.fill("چطور نوبت رزرو کنم؟", timeout=8000)
             print("Browser step: smart guide question entered.", flush=True)
             page.locator("#smart-guide-form").dispatch_event("submit", timeout=8000)
             print("Browser step: smart guide submit dispatched.", flush=True)
             page.wait_for_function(
-                "() => document.querySelector('#smart-guide-answer')?.textContent.includes('ثبت درخواست')",
-                timeout=15000,
+                """() => {
+                    const answer = document.querySelector("#smart-guide-answer");
+                    return answer && !answer.hasAttribute("aria-busy")
+                        && answer.textContent.trim()
+                        && !answer.textContent.includes("یکی از موضوع‌ها را انتخاب کنید");
+                }""",
+                timeout=12000,
             )
+            guide_answer = page.locator("#smart-guide-answer").inner_text()
+            print(f"Smart guide rendered answer: {guide_answer}", flush=True)
+            require("برای ثبت درخواست" in guide_answer,
+                    f"Smart guide did not return the expected booking guidance: {guide_answer}")
             for public_path in ("/about/", "/services/", "/contact/"):
                 info_response = page.request.get(BASE_URL + public_path, timeout=10000)
                 require(info_response.status == 200, f"Public information page failed: {public_path}")
@@ -233,6 +244,20 @@ def run_browser_acceptance(doctor_id, weekday):
             page.locator(".schedule-form button[type='submit']").click()
             page.get_by_text("برنامه هفتگی پزشک با موفقیت ثبت شد.").wait_for()
             print("Browser acceptance passed: responsive layouts, mobile navigation, theme, booking, private follow-up, reception login, and schedule creation.")
+        except Exception as exc:
+            artifact_dir = ROOT / "artifacts"
+            artifact_dir.mkdir(exist_ok=True)
+            print(f"Browser acceptance failed at URL {page.url if 'page' in locals() else 'browser launch'}: {type(exc).__name__}: {exc}", flush=True)
+            if "page" in locals():
+                try:
+                    page.screenshot(path=str(artifact_dir / "browser-acceptance-failure.png"), full_page=True, timeout=5000)
+                except Exception as capture_error:
+                    print(f"Could not capture browser screenshot: {capture_error}", flush=True)
+                try:
+                    (artifact_dir / "browser-acceptance-failure.html").write_text(page.content(), encoding="utf-8")
+                except Exception as capture_error:
+                    print(f"Could not capture browser HTML: {capture_error}", flush=True)
+            raise
         finally:
             browser.close()
 

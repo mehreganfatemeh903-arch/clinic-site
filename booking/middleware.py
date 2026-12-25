@@ -72,4 +72,11 @@ class RequestSecurityMiddleware:
             response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response["Pragma"] = "no-cache"
             response["Referrer-Policy"] = "no-referrer"
+        private_prefixes = (
+            "/admin/", "/accounts/", "/staff/", "/doctor/", "/patient/",
+            "/finance/", "/reports/", "/appointment/manage/",
+            "/payment/mock/", "/setup/invoice/",
+        )
+        if path.startswith(private_prefixes):
+            response["X-Robots-Tag"] = "noindex, nofollow, noarchive"
         return response

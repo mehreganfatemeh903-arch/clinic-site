@@ -39,6 +39,18 @@ class RequestSecurityTests(TestCase):
         self.assertEqual(response["X-Frame-Options"], "DENY")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
         self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
+ 
+    def test_private_and_tokenized_routes_send_noindex_header(self):
+        for path in (
+            "/admin/login/", "/accounts/login/", "/staff/", "/doctor/",
+            "/patient/", "/finance/", "/reports/analytics/",
+            "/appointment/manage/00000000-0000-0000-0000-000000000000/",
+            "/payment/mock/00000000-0000-0000-0000-000000000000/",
+            "/setup/invoice/00000000-0000-0000-0000-000000000000/",
+        ):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.get("X-Robots-Tag"), "noindex, nofollow, noarchive")
 
     def test_booking_body_limit(self):
         response = self.client.post("/api/book/", data=" " * (16 * 1024 + 1), content_type="application/json")
