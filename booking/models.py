@@ -221,3 +221,7 @@ class AuditEvent(models.Model):
 
     def __str__(self):
         return f"{self.action} @ {self.created_at:%Y-%m-%d %H:%M}"
+
+
+# Additional customer-facing invoices for hosting, domain and launch services.
+from .launch_models import LaunchInvoice, LaunchPayment

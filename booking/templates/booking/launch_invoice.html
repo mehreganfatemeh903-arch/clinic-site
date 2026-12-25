@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>فاکتور راه‌اندازی {{ invoice.invoice_number }}</title>
+<style>
+:root{color-scheme:light;--ink:#173d40;--muted:#657477;--line:#e2e9e7;--accent:#c99b5a;--paper:#f4f7f5}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Tahoma,Arial,sans-serif;line-height:1.9}
+main{max-width:760px;margin:42px auto;padding:0 18px}.sheet{background:#fff;border:1px solid var(--line);border-radius:22px;padding:clamp(22px,5vw,44px);box-shadow:0 18px 55px #173d4010}
+header{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:22px}h1{font-size:24px;margin:0 0 4px}.sub,.muted{color:var(--muted);font-size:13px}.number{font-size:13px;color:var(--muted);text-align:left;direction:ltr}
+.customer{padding:20px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.field small{display:block;color:var(--muted);font-size:12px}.field strong{font-size:14px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;margin:20px 0}th,td{padding:12px 8px;border-bottom:1px solid var(--line);text-align:right;font-size:14px}th{color:var(--muted);font-weight:500}td:last-child,th:last-child{text-align:left;white-space:nowrap}.total{display:flex;justify-content:space-between;align-items:center;background:#f5f8f6;padding:18px;border-radius:14px;font-weight:bold}.total strong{font-size:22px}
+button,.button{display:block;text-align:center;width:100%;margin-top:22px;border:0;border-radius:12px;padding:14px 18px;background:var(--ink);color:#fff;font:inherit;font-weight:bold;text-decoration:none;cursor:pointer}.notice{font-size:12px;color:var(--muted);margin-top:16px}.status{display:inline-block;padding:4px 10px;border-radius:99px;background:#eef4f1;font-size:12px}
+@media(max-width:520px){main{margin:14px auto}.sheet{padding:20px}header{display:block}.number{text-align:right;margin-top:12px}}
+</style></head>
+<body><main><article class="sheet">
+<header><div><h1>فاکتور هزینه‌های راه‌اندازی</h1><div class="sub">سامانه آرامان · صورتحساب خدمات و زیرساخت وب‌سایت</div></div><div class="number">{{ invoice.invoice_number }}<br><span class="status">{% if invoice.status == "paid" %}پرداخت‌شده{% else %}در انتظار پرداخت{% endif %}</span></div></header>
+<section class="customer"><div class="field"><small>مشتری</small><strong>{{ invoice.customer_name }}</strong></div><div class="field"><small>دامنه</small><strong>{{ invoice.domain_name|default:"طبق توافق" }}</strong></div><div class="field"><small>تاریخ صدور</small><strong>{{ invoice.created_at|date:"Y/m/d" }}</strong></div>{% if invoice.due_at %}<div class="field"><small>مهلت پرداخت</small><strong>{{ invoice.due_at|date:"Y/m/d" }}</strong></div>{% endif %}</section>
+<table><thead><tr><th>شرح</th><th>مبلغ (ریال)</th></tr></thead><tbody>
+{% if invoice.domain_amount %}<tr><td>ثبت یا تمدید دامنه</td><td>{{ invoice.domain_amount|floatformat:0 }}</td></tr>{% endif %}
+{% if invoice.hosting_amount %}<tr><td>خرید هاست و فضای میزبانی</td><td>{{ invoice.hosting_amount|floatformat:0 }}</td></tr>{% endif %}
+{% if invoice.ssl_amount %}<tr><td>گواهی SSL و امنیت</td><td>{{ invoice.ssl_amount|floatformat:0 }}</td></tr>{% endif %}
+{% if invoice.setup_amount %}<tr><td>نصب، پیکربندی و راه‌اندازی</td><td>{{ invoice.setup_amount|floatformat:0 }}</td></tr>{% endif %}
+{% if invoice.support_amount %}<tr><td>خدمات و پشتیبانی توافق‌شده</td><td>{{ invoice.support_amount|floatformat:0 }}</td></tr>{% endif %}
+{% if invoice.other_amount %}<tr><td>سایر هزینه‌ها</td><td>{{ invoice.other_amount|floatformat:0 }}</td></tr>{% endif %}
+</tbody></table>
+{% if invoice.description %}<p class="muted">{{ invoice.description|linebreaksbr }}</p>{% endif %}
+<div class="total"><span>مبلغ قابل پرداخت</span><strong>{{ invoice.total_amount|floatformat:0 }} ریال</strong></div>
+{% if payable %}<form method="post" action="{% url 'launch_invoice_pay' invoice.public_token %}">{% csrf_token %}<button type="submit">پرداخت امن از طریق درگاه زرین‌پال</button></form>{% elif invoice.status == "paid" %}<p class="status">این فاکتور تسویه شده است.</p>{% else %}<p class="notice">این فاکتور در حال حاضر قابل پرداخت نیست. برای هماهنگی با پشتیبانی تماس بگیرید.</p>{% endif %}
+<p class="notice">پرداخت فقط پس از تأیید سرور درگاه ثبت می‌شود. بازگشت از صفحه بانک به‌تنهایی به معنی پرداخت موفق نیست. مبلغ‌ها به ریال هستند.</p>
+</article></main></body></html>

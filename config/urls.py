@@ -18,4 +18,5 @@ urlpatterns = [
     path("appointment/manage/<uuid:token>/action/", views.appointment_manage_action, name="appointment_manage_action"),
     path("payment/mock/<uuid:reference>/", views.payment_mock, name="payment_mock"),
     path("payment/mock/<uuid:reference>/result/", views.payment_mock_result, name="payment_mock_result"),
+    path("setup/", include("booking.launch_urls")),
 ]
