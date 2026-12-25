@@ -293,7 +293,7 @@ class ClinicProductWorkflowTests(TestCase):
         free_slot = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=3))
         response = self.client.post(reverse("book"), data=json.dumps({
             "slot": free_slot.pk, "name": "بیمار گردش کار", "phone": phone,
-            "visit": "inperson", "payment_mode": "full",
+            "visit": "inperson", "payment_mode": "full", "privacy_consent": True,
         }), content_type="application/json")
         self.assertEqual(response.status_code, 200)
         appointment = Appointment.objects.get(pk=response.json()["id"])

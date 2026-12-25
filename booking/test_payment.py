@@ -34,6 +34,7 @@ class TestPaymentFlow(TestCase):
             "phone": "09120000000",
             "visit": "video",
             "payment_mode": "deposit",
+            "privacy_consent": True,
         }
 
     def create_payment(self, cancelled=False):

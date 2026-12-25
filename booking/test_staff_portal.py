@@ -93,7 +93,7 @@ class StaffPortalTests(TestCase):
         public_slots = self.client.get(f"/api/slots/?doctor={self.doctor.id}").json()["slots"]
         self.assertNotIn(blocked_slot.id, [item["id"] for item in public_slots])
         booking = self.client.post("/api/book/", json.dumps({
-            "slot": blocked_slot.id, "name": "Patient", "phone": "09120000000", "visit": "video",
+            "slot": blocked_slot.id, "name": "Patient", "phone": "09120000000", "visit": "video", "privacy_consent": True,
         }), content_type="application/json")
         self.assertEqual(booking.status_code, 400)
 

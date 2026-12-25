@@ -93,13 +93,13 @@ def run_browser_acceptance(doctor_id, weekday):
             page.on("pageerror", lambda error: print(f"Browser page error: {error}", flush=True))
             page.on("console", lambda message: print(f"Browser console {message.type}: {message.text}", flush=True) if message.type == "error" else None)
             page.on("requestfailed", lambda request: print(f"Browser request failed: {request.url} — {request.failure}", flush=True))
-            page.on("response", lambda response: print(f"Browser response {response.status}: {response.url}", flush=True) if "app.js" in response.url or "/api/doctors/" in response.url else None)
+            page.on("response", lambda response: print(f"Browser response {response.status}: {response.url}", flush=True) if "app.js" in response.url or "/api/doctors/" in response.url or "/api/guide/" in response.url else None)
             print("Browser step: opening homepage.", flush=True)
             response = page.goto(BASE_URL + "/", wait_until="domcontentloaded", timeout=30000)
             print("Browser step: homepage response received.", flush=True)
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
-            guide_button = page.locator("[data-guide-question]").first
-            guide_button.click()
+            page.locator("#smart-guide-question").fill("چطور نوبت رزرو کنم؟")
+            page.locator("#smart-guide-form").evaluate("(form) => form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))")
             page.wait_for_function(
                 "() => document.querySelector('#smart-guide-answer')?.textContent.includes('ثبت درخواست')"
             )
@@ -151,6 +151,7 @@ def run_browser_acceptance(doctor_id, weekday):
             page.locator("#next").click()
             page.locator("#stage input").nth(0).fill("Browser Acceptance Patient")
             page.locator("#stage input").nth(1).fill("09120000000")
+            page.locator("#privacy-consent").check()
             page.locator("#next").click()
 
             if settings.PAYMENT_TEST_MODE:
