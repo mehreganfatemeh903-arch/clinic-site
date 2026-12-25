@@ -147,9 +147,13 @@ def run_browser_acceptance(doctor_id, weekday):
             print(f"Smart guide rendered answer: {guide_answer}", flush=True)
             require("برای ثبت درخواست" in guide_answer,
                     f"Smart guide did not return the expected booking guidance: {guide_answer}")
-            for public_path in ("/about/", "/services/", "/contact/"):
+            for public_path in ("/about/", "/services/", "/contact/", "/privacy/", "/terms/"):
                 info_response = page.request.get(BASE_URL + public_path, timeout=10000)
                 require(info_response.status == 200, f"Public information page failed: {public_path}")
+                page.goto(BASE_URL + public_path, wait_until="domcontentloaded")
+                require(page.locator(".info-hero").is_visible(), f"Branded information hero is missing: {public_path}")
+                assert_no_horizontal_overflow(page, [320, 360, 390, 768])
+            page.goto(BASE_URL + "/", wait_until="domcontentloaded")
             print("Browser step: verifying homepage doctor API response.", flush=True)
             require(doctor_api_statuses and doctor_api_statuses[-1] == 200,
                     f"Homepage doctors API did not return HTTP 200: {doctor_api_statuses}")
@@ -178,6 +182,9 @@ def run_browser_acceptance(doctor_id, weekday):
             profile_html = profile_response.text()
             require("ظرفیت‌های ثبت‌شده" in profile_html and "رزرو با این پزشک" in profile_html,
                     "Doctor profile is missing its availability or booking action.")
+            page.goto(BASE_URL + profile_href, wait_until="domcontentloaded")
+            page.locator(".doctor-profile-hero").wait_for()
+            assert_no_horizontal_overflow(page, [320, 360, 390, 768])
             doctor_api_data = page.request.get(BASE_URL + "/api/doctors/").json()
             require(any(item["id"] == doctor_id for item in doctor_api_data.get("doctors", [])),
                     "Seeded doctor is missing from the public doctor API.")
