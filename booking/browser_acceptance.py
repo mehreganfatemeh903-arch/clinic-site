@@ -99,8 +99,9 @@ def run_browser_acceptance(doctor_id, weekday):
             print("Browser step: homepage response received.", flush=True)
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
             guide_count = page.locator("#smart-guide-question").count()
-            print(f"Smart guide question field count: {guide_count}; page title: {page.title()}")
-            if guide_count != 1:
+            guide_visible = page.locator("#smart-guide-question").is_visible() if guide_count == 1 else False
+            print(f"Smart guide question field count: {guide_count}; visible: {guide_visible}; page title: {page.title()}")
+            if guide_count != 1 or not guide_visible:
                 html_snapshot = page.content()
                 print(f"Smart guide markup present in response: {'smart-guide-form' in html_snapshot}")
                 print(f"Homepage body excerpt: {page.locator('body').inner_text()[:1200]}")
@@ -108,7 +109,8 @@ def run_browser_acceptance(doctor_id, weekday):
             page.locator("#smart-guide-question").fill("چطور نوبت رزرو کنم؟")
             page.locator("#smart-guide-form").evaluate("(form) => form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))")
             page.wait_for_function(
-                "() => document.querySelector('#smart-guide-answer')?.textContent.includes('ثبت درخواست')"
+                "() => document.querySelector('#smart-guide-answer')?.textContent.includes('ثبت درخواست')",
+                timeout=15000,
             )
             for public_path in ("/about/", "/services/", "/contact/"):
                 info_response = page.request.get(BASE_URL + public_path, timeout=10000)
@@ -126,7 +128,8 @@ def run_browser_acceptance(doctor_id, weekday):
             page.locator("#doctor-showcase .doctor-card").first.wait_for(timeout=12000)
             print("Browser step: doctor cards rendered.", flush=True)
             page.wait_for_function(
-                "() => document.querySelector('#theme-toggle')?.getAttribute('aria-label') === 'فعال‌سازی حالت تاریک'"
+                "() => document.querySelector('#theme-toggle')?.getAttribute('aria-label') === 'فعال‌سازی حالت تاریک'",
+                timeout=15000,
             )
             assert_no_horizontal_overflow(page, [320, 360, 390, 430, 768, 1024, 1440])
 
