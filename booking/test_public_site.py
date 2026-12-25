@@ -1,5 +1,6 @@
 from django.conf import settings
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 
 
 class PublicExperienceTests(TestCase):
@@ -24,6 +25,7 @@ class PublicExperienceTests(TestCase):
         reset = self.client.get(reverse("password_reset"))
         self.assertEqual(reset.status_code, 200)
         self.assertContains(reset, 'name="email"')
+        self.assertContains(reset, "نشانی ایمیل حساب")
 
         done = self.client.get(reverse("password_reset_done"))
         self.assertEqual(done.status_code, 200)
@@ -39,6 +41,32 @@ class PublicExperienceTests(TestCase):
         complete = self.client.get(reverse("password_reset_complete"))
         self.assertEqual(complete.status_code, 200)
         self.assertContains(complete, reverse("login"))
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="no-reply@example.test",
+    )
+    def test_password_reset_sends_email_without_account_enumeration(self):
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+
+        mail.outbox.clear()
+        user = get_user_model().objects.create_user(
+            username="recovery-user",
+            email="recovery-user@example.test",
+            password="Strong-test-password-2026!",
+        )
+        reset_url = reverse("password_reset")
+        response = self.client.post(reset_url, {"email": user.email})
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].from_email, "no-reply@example.test")
+        self.assertIn("recovery-user", mail.outbox[0].body)
+        self.assertIn("/accounts/reset/", mail.outbox[0].body)
+
+        response = self.client.post(reset_url, {"email": "missing@example.test"})
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_private_pages_remain_noindex(self):
         from django.contrib.auth import get_user_model
