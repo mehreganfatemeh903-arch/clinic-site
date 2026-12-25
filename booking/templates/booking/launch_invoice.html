@@ -13,7 +13,7 @@ table{width:100%;border-collapse:collapse;margin:20px 0}th,td{padding:12px 8px;b
 button,.button{display:block;text-align:center;width:100%;margin-top:22px;border:0;border-radius:12px;padding:14px 18px;background:var(--ink);color:#fff;font:inherit;font-weight:bold;text-decoration:none;cursor:pointer}.notice{font-size:12px;color:var(--muted);margin-top:16px}.status{display:inline-block;padding:4px 10px;border-radius:99px;background:#eef4f1;font-size:12px}
 @media(max-width:520px){main{margin:14px auto}.sheet{padding:20px}header{display:block}.number{text-align:right;margin-top:12px}}
 </style></head>
-<body><main><article class="sheet">
+<body><a class="skip-link" href="#main-content">پرش به محتوای اصلی</a><main id="main-content"><article class="sheet">
 <header><div><h1>فاکتور هزینه‌های راه‌اندازی</h1><div class="sub">سامانه آرامان · صورتحساب خدمات و زیرساخت وب‌سایت</div></div><div class="number">{{ invoice.invoice_number }}<br><span class="status">{% if invoice.status == "paid" %}پرداخت‌شده{% else %}در انتظار پرداخت{% endif %}</span></div></header>
 <section class="customer"><div class="field"><small>مشتری</small><strong>{{ invoice.customer_name }}</strong></div><div class="field"><small>دامنه</small><strong>{{ invoice.domain_name|default:"طبق توافق" }}</strong></div><div class="field"><small>تاریخ صدور</small><strong>{{ invoice.created_at|date:"Y/m/d" }}</strong></div>{% if invoice.due_at %}<div class="field"><small>مهلت پرداخت</small><strong>{{ invoice.due_at|date:"Y/m/d" }}</strong></div>{% endif %}</section>
 <table><thead><tr><th>شرح</th><th>مبلغ (ریال)</th></tr></thead><tbody>

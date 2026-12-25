@@ -53,3 +53,48 @@ class PublicExperienceTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, 'class="notice"')
                 self.assertContains(response, 'name="robots" content="noindex,follow"')
+
+
+    def test_staff_and_patient_workspaces_are_noindex_and_keyboard_skippable(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        from booking.models import Doctor
+        from booking.product_models import PatientProfile
+
+        user_model = get_user_model()
+
+        def assert_private_workspace(path):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            html = response.content.decode()
+            self.assertIn('name="robots" content="noindex,nofollow"', html, path)
+            self.assertIn('class="skip-link"', html, path)
+            self.assertIn('id="main-content"', html, path)
+
+        patient = user_model.objects.create_user(username="a11y-patient", password="test-only-password")
+        PatientProfile.objects.create(user=patient, phone="09125550001")
+        self.client.force_login(patient)
+        assert_private_workspace("/patient/")
+
+        reception = user_model.objects.create_user(username="a11y-reception", password="test-only-password")
+        reception_group, _ = Group.objects.get_or_create(name="Clinic Reception")
+        reception.groups.add(reception_group)
+        self.client.force_login(reception)
+        assert_private_workspace("/staff/queue/")
+
+        doctor_user = user_model.objects.create_user(username="a11y-doctor", password="test-only-password")
+        doctor_group, _ = Group.objects.get_or_create(name="Clinic Doctor")
+        doctor_user.groups.add(doctor_group)
+        doctor = Doctor.objects.create(name="پزشک دسترس‌پذیری", specialty="عمومی", user=doctor_user)
+        self.client.force_login(doctor_user)
+        assert_private_workspace("/doctor/")
+
+        admin = user_model.objects.create_superuser(username="a11y-admin", email="a11y@example.com", password="test-only-password")
+        self.client.force_login(admin)
+        for path in ("/finance/", "/reports/analytics/", "/staff/", "/staff/schedule/"):
+            assert_private_workspace(path)
+
+        public_response = self.client.get("/about/")
+        self.assertEqual(public_response.status_code, 200)
+        self.assertContains(public_response, 'class="skip-link"')
+        self.assertContains(public_response, 'id="main-content"')
