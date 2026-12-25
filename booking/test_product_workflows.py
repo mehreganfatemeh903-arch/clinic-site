@@ -25,6 +25,21 @@ class ClinicProductWorkflowTests(TestCase):
         self.user = User.objects.create_user(username="patient", password="Strong-pass-12345")
         PatientProfile.objects.create(user=self.user, phone="09120000000")
 
+    def test_patient_login_redirects_to_patient_portal(self):
+        response = self.client.post(reverse("login"), {
+            "username": self.user.username, "password": "Strong-pass-12345",
+        })
+        self.assertRedirects(response, reverse("patient_portal"))
+
+    def test_staff_login_redirects_to_staff_workspace(self):
+        staff = User.objects.create_user(username="login-reception", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Reception")
+        staff.groups.add(group)
+        response = self.client.post(reverse("login"), {
+            "username": staff.username, "password": "Strong-pass-12345",
+        })
+        self.assertRedirects(response, reverse("staff_dashboard"))
+
     def test_patient_portal_is_login_protected_and_shows_only_linked_phone(self):
         response = self.client.get(reverse("patient_portal"))
         self.assertEqual(response.status_code, 302)

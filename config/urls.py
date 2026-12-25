@@ -1,9 +1,11 @@
 from django.contrib import admin
 from django.urls import path, include
 from booking import views, product_views
+from booking.auth_views import ClinicLoginView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("accounts/login/", ClinicLoginView.as_view(), name="login"),
     path("accounts/", include("django.contrib.auth.urls")),
     path("", views.index, name="home"),
     path("staff/", views.staff_dashboard, name="staff_dashboard"),
