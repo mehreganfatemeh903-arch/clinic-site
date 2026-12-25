@@ -612,9 +612,13 @@ def analytics_dashboard(request):
         except (TypeError, ValueError):
             return False
     today = timezone.localdate()
-    start_day = parse_day(request.GET.get("from")) or (today - timedelta(days=29))
-    end_day = parse_day(request.GET.get("to")) or today
-    if start_day is False or end_day is False or end_day < start_day or (end_day - start_day).days > 365:
+    requested_start = parse_day(request.GET.get("from"))
+    requested_end = parse_day(request.GET.get("to"))
+    if requested_start is False or requested_end is False:
+        return JsonResponse({"error": "invalid_date_range"}, status=400)
+    start_day = requested_start if requested_start is not None else today - timedelta(days=29)
+    end_day = requested_end if requested_end is not None else today
+    if end_day < start_day or (end_day - start_day).days > 365:
         return JsonResponse({"error": "invalid_date_range"}, status=400)
     qs = Appointment.objects.select_related("slot", "slot__doctor").prefetch_related("payments").filter(
         slot__start__date__gte=start_day, slot__start__date__lte=end_day
