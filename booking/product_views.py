@@ -48,7 +48,13 @@ def reception_queue(request):
     message = ""
     if request.method == "POST":
         action = request.POST.get("action")
-        visit = get_object_or_404(ClinicVisit.objects.select_related("appointment"), pk=request.POST.get("visit"))
+        visit = get_object_or_404(
+            ClinicVisit.objects.select_related("appointment").filter(
+                appointment__slot__start__date=today,
+                appointment__cancelled=False,
+            ),
+            pk=request.POST.get("visit"),
+        )
         if action == "check_in":
             try:
                 with transaction.atomic():
