@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .models import Appointment, AuditEvent, Doctor, Payment
+from .models import Appointment, AuditEvent, Doctor, Payment, Slot
 from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord
 from .notifications import enqueue_appointment_sms
 
@@ -379,4 +379,26 @@ def terms_page(request):
             "و ممکن است به هماهنگی جداگانه نیاز داشته باشد. این سامانه ابزار تشخیص، تجویز یا خدمات فوریت پزشکی نیست."
         ),
         "notice": "سیاست لغو، بازپرداخت، مسئولیت‌ها و شرایط حقوقی باید پیش از بهره‌برداری توسط مالک مرکز و مشاور حقوقی بازبینی و تکمیل شود.",
+    })
+
+
+
+@never_cache
+def doctor_detail(request, doctor_id):
+    """Public, data-backed doctor profile; never invent credentials or biographies."""
+    doctor = get_object_or_404(Doctor, pk=doctor_id, is_active=True)
+    now = timezone.now()
+    available_slots = (
+        Slot.objects.filter(
+            doctor=doctor,
+            start__gt=now,
+            start__lte=now + timedelta(days=14),
+        )
+        .exclude(appointments__cancelled=False)
+        .order_by("start")[:8]
+    )
+    return render(request, "booking/doctor_detail.html", {
+        "doctor": doctor,
+        "available_slots": available_slots,
+        "availability_checked_at": now,
     })
