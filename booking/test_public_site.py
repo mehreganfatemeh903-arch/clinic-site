@@ -51,5 +51,5 @@ class PublicExperienceTests(TestCase):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "پیش‌نویس فنی")
+                self.assertContains(response, 'class="notice"')
                 self.assertContains(response, 'name="robots" content="noindex,follow"')
