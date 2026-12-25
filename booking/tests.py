@@ -199,6 +199,44 @@ class PublicDoctorDetailTests(TestCase):
         self.assertContains(response, self.doctor.specialty)
         self.assertContains(response, f"/?doctor={self.doctor.pk}#book")
 
+    def test_profile_lists_only_slots_that_pass_public_booking_rules(self):
+        from .models import DoctorSchedule
+        from datetime import time
+
+        local_day = timezone.localtime(timezone.now() + timedelta(days=4))
+        valid_start = local_day.replace(hour=9, minute=0, second=0, microsecond=0)
+        outside_schedule = local_day.replace(hour=10, minute=0, second=0, microsecond=0)
+        valid_slot = Slot.objects.create(doctor=self.doctor, start=valid_start)
+        Slot.objects.create(doctor=self.doctor, start=outside_schedule)
+        DoctorSchedule.objects.create(
+            doctor=self.doctor,
+            weekday=valid_start.weekday(),
+            start_time=time(9, 0),
+            end_time=time(9, 30),
+            slot_minutes=30,
+        )
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, valid_start.strftime("%H:%M"))
+        self.assertNotContains(response, outside_schedule.strftime("%H:%M"))
+
+    def test_profile_hides_slots_overlapping_doctor_time_off(self):
+        from .models import DoctorTimeOff
+
+        local_start = timezone.localtime(timezone.now() + timedelta(days=5)).replace(
+            hour=11, minute=0, second=0, microsecond=0
+        )
+        Slot.objects.create(doctor=self.doctor, start=local_start)
+        DoctorTimeOff.objects.create(
+            doctor=self.doctor,
+            start=local_start + timedelta(minutes=10),
+            end=local_start + timedelta(minutes=40),
+            reason="مرخصی ثبت‌شده",
+        )
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, local_start.strftime("%H:%M"))
+
     def test_inactive_or_missing_doctor_profile_is_not_public(self):
         self.doctor.is_active = False
         self.doctor.save(update_fields=["is_active"])
