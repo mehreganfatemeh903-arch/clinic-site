@@ -1,7 +1,7 @@
 from datetime import timedelta
 import os
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q, Sum, Case, When, Value, IntegerField
 from django.db.models.functions import Coalesce
@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .models import Appointment, AuditEvent, Doctor, Payment, Slot
+from .models import Appointment, AuditEvent, Doctor, Payment, Slot, validate_public_slot
 from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord
 from .notifications import enqueue_appointment_sms
 
@@ -390,15 +390,25 @@ def doctor_detail(request, doctor_id):
     """Public, data-backed doctor profile; never invent credentials or biographies."""
     doctor = get_object_or_404(Doctor, pk=doctor_id, is_active=True)
     now = timezone.now()
-    available_slots = (
+    candidates = (
         Slot.objects.filter(
             doctor=doctor,
             start__gt=now,
-            start__lte=now + timedelta(days=14),
+            start__lt=now + timedelta(days=14),
         )
         .exclude(appointments__cancelled=False)
-        .order_by("start")[:8]
+        .select_related("doctor")
+        .order_by("start")[:200]
     )
+    available_slots = []
+    for candidate in candidates:
+        try:
+            validate_public_slot(candidate, now=now)
+        except ValidationError:
+            continue
+        available_slots.append(candidate)
+        if len(available_slots) == 8:
+            break
     return render(request, "booking/doctor_detail.html", {
         "doctor": doctor,
         "available_slots": available_slots,
