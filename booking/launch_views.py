@@ -30,10 +30,18 @@ def launch_invoice_pay(request, token):
         invoice = get_object_or_404(LaunchInvoice.objects.select_for_update(), public_token=token)
         if not invoice.is_payable:
             return HttpResponse("این فاکتور در حال حاضر قابل پرداخت نیست.", status=409)
-        recent = invoice.payments.filter(status="pending", authority__isnull=False, created_at__gte=timezone.now() - timedelta(minutes=20)).first()
-        if recent:
+        now = timezone.now()
+        recent = invoice.payments.filter(
+            status="pending", created_at__gte=now - timedelta(minutes=20)
+        ).first()
+        if recent and recent.authority and recent.amount == invoice.total_amount:
             host = "https://sandbox.zarinpal.com" if os.environ.get("ZARINPAL_SANDBOX", "").lower() in {"1", "true", "yes", "on"} else "https://www.zarinpal.com"
             return redirect(f"{host}/pg/StartPay/{recent.authority}")
+        if recent and recent.created_at >= now - timedelta(minutes=2):
+            return HttpResponse("درخواست پرداخت قبلی در حال آماده‌سازی است؛ از ایجاد درخواست تکراری خودداری کنید و کمی بعد دوباره بررسی کنید.", status=409)
+        if recent:
+            recent.status = "failed"
+            recent.save(update_fields=["status"])
         payment = LaunchPayment.objects.create(invoice=invoice, amount=invoice.total_amount)
     callback_url = request.build_absolute_uri(reverse("launch_invoice_callback", args=[token]))
     try:
