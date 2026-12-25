@@ -7,10 +7,10 @@ from django.test import TestCase, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Appointment, AuditEvent, Doctor, Payment, Slot
+from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Payment, Slot
 from .launch_models import LaunchInvoice, LaunchPayment
 from .product_models import PatientProfile, DailyQueueCounter, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
-from .admin import VisitNoteAdmin, AppointmentAdmin, PaymentAdmin, AuditEventAdmin, LaunchInvoiceAdmin, LaunchPaymentAdmin
+from .admin import VisitNoteAdmin, AppointmentAdmin, PaymentAdmin, AuditEventAdmin, LaunchInvoiceAdmin, LaunchPaymentAdmin, DoctorAdmin, SlotAdmin, DoctorScheduleAdmin, DoctorTimeOffAdmin
 from django.contrib.admin.sites import AdminSite
 
 
@@ -249,6 +249,19 @@ class ClinicProductWorkflowTests(TestCase):
         self.assertEqual(response.context["paid_amount"], 250000)
         self.assertTrue(response.context["show_finance"])
 
+    def test_analytics_attributes_referred_visit_to_receiving_doctor(self):
+        admin = User.objects.create_superuser(username="analytics-referral-admin", email="analytics-referral@example.com", password="Strong-pass-12345")
+        visit = ClinicVisit.objects.create(appointment=self.appointment, status="waiting", referred_to=self.other_doctor)
+        self.client.force_login(admin)
+        response = self.client.get(reverse("analytics_dashboard"), {
+            "from": timezone.localdate().isoformat(),
+            "to": (timezone.localdate() + timedelta(days=2)).isoformat(),
+        })
+        self.assertEqual(response.status_code, 200)
+        rows = {row["label"]: row["value"] for row in response.context["doctor_rows"]}
+        self.assertEqual(rows.get(self.other_doctor.name), 1)
+        self.assertNotIn(self.doctor.name, rows)
+
     def test_analytics_dashboard_rejects_invalid_date_range(self):
         admin = User.objects.create_superuser(username="analytics-date-admin", email="analytics-date@example.com", password="Strong-pass-12345")
         self.client.force_login(admin)
@@ -348,6 +361,10 @@ class ClinicProductWorkflowTests(TestCase):
             (AuditEvent, AuditEventAdmin),
             (LaunchInvoice, LaunchInvoiceAdmin),
             (LaunchPayment, LaunchPaymentAdmin),
+            (Doctor, DoctorAdmin),
+            (Slot, SlotAdmin),
+            (DoctorSchedule, DoctorScheduleAdmin),
+            (DoctorTimeOff, DoctorTimeOffAdmin),
         )
         for model, admin_class in protected_admins:
             with self.subTest(admin=admin_class.__name__):
