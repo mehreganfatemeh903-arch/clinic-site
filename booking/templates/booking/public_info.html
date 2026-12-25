@@ -62,6 +62,51 @@
             {% if clinic.address %}<article class="info-contact-card"><span class="info-contact-icon" aria-hidden="true">⌖</span><div><span>نشانی مرکز</span><strong>{{ clinic.address }}</strong></div></article>{% endif %}
             {% if clinic.working_hours %}<article class="info-contact-card"><span class="info-contact-icon" aria-hidden="true">◷</span><div><span>ساعات پاسخ‌گویی</span><strong>{{ clinic.working_hours }}</strong></div></article>{% endif %}
           </div>
+          {% if inquiry_saved %}
+            <div class="contact-success" role="status" aria-live="polite">
+              <span aria-hidden="true">✓</span>
+              <div><strong>پیام شما ثبت شد.</strong><p>درخواست در صندوق پیگیری مدیریت ذخیره شد. ثبت پیام به معنی ارسال ایمیل یا پیامک نیست.</p></div>
+            </div>
+          {% endif %}
+          {% if contact_form %}
+            <section class="contact-inquiry-panel" aria-labelledby="contact-form-title">
+              <div class="contact-inquiry-heading">
+                <span class="eyebrow">SECURE MESSAGE / پیام مستقیم</span>
+                <h2 id="contact-form-title">پیام خود را برای مرکز بفرستید</h2>
+                <p>برای پیگیری، دست‌کم یکی از راه‌های تماس را وارد کنید. پیام شما فقط در پنل مدیریت قابل مشاهده است.</p>
+              </div>
+              <form class="contact-inquiry-form" method="post" action="/contact/" novalidate>
+                {% csrf_token %}
+                <div class="contact-honeypot" aria-hidden="true">{{ contact_form.website }}</div>
+                <div class="contact-form-grid">
+                  <div class="contact-field">
+                    <label for="{{ contact_form.full_name.id_for_label }}">نام و نام خانوادگی</label>
+                    {{ contact_form.full_name }}
+                    {% for error in contact_form.full_name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                  </div>
+                  <div class="contact-field">
+                    <label for="{{ contact_form.phone.id_for_label }}">شماره همراه <span>(اختیاری)</span></label>
+                    {{ contact_form.phone }}
+                    {% for error in contact_form.phone.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                  </div>
+                  <div class="contact-field contact-field-wide">
+                    <label for="{{ contact_form.email.id_for_label }}">ایمیل <span>(اختیاری)</span></label>
+                    {{ contact_form.email }}
+                    {% for error in contact_form.email.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                  </div>
+                  <div class="contact-field contact-field-wide">
+                    <label for="{{ contact_form.message.id_for_label }}">متن پیام</label>
+                    {{ contact_form.message }}
+                    {% for error in contact_form.message.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                  </div>
+                </div>
+                {% for error in contact_form.non_field_errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+                <label class="contact-consent">{{ contact_form.consent }} <span>با ذخیره و پیگیری پیام خود موافقم. <a href="/privacy/">سیاست حریم خصوصی</a></span></label>
+                {% for error in contact_form.consent.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                <button class="button button-primary contact-submit" type="submit">ثبت امن پیام <span aria-hidden="true">↙</span></button>
+              </form>
+            </section>
+          {% endif %}
           {% if not clinic.phone and not clinic.email and not clinic.address and not clinic.working_hours %}<div class="info-empty"><strong>اطلاعات تماس هنوز ثبت نشده است.</strong><p>مدیریت مرکز باید شماره تماس، نشانی و ساعات پاسخ‌گویی تأییدشده را در تنظیمات محیطی وارد کند.</p></div>{% endif %}
         {% elif page_key == "about" %}
           <div class="info-feature-grid">
