@@ -1,6 +1,6 @@
 from django.contrib import admin
 from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Slot, Payment, LaunchInvoice, LaunchPayment, PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
-from .product_models import DailyQueueCounter
+from .product_models import DailyQueueCounter, ContactInquiry
 
 
 class SuperuserOnlyAdmin(admin.ModelAdmin):
@@ -207,3 +207,19 @@ class NotificationOutboxAdmin(SuperuserOnlyAdmin):
     list_filter = ("channel", "status")
     search_fields = ("recipient", "last_error")
     readonly_fields = ("channel", "recipient", "subject", "body", "attempts", "last_error", "sent_at", "created_at")
+
+
+@admin.register(ContactInquiry)
+class ContactInquiryAdmin(SuperuserOnlyAdmin):
+    list_display = ("full_name", "phone", "email", "status", "created_at")
+    list_filter = ("status", "created_at")
+    search_fields = ("full_name", "phone", "email", "message")
+    readonly_fields = ("full_name", "email", "phone", "message", "consent_at", "created_at")
+    fields = ("full_name", "email", "phone", "message", "consent_at", "status", "created_at")
+    ordering = ("-created_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
