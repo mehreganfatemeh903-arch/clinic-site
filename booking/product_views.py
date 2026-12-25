@@ -32,10 +32,10 @@ def patient_portal(request):
     profile = PatientProfile.objects.filter(user=request.user).first()
     if not profile:
         return HttpResponseForbidden("حساب بیمار به پرونده پذیرش متصل نشده است. با پذیرش تماس بگیرید.")
-    appointments = Appointment.objects.filter(phone=profile.phone).select_related("slot__doctor").prefetch_related("payments").order_by("-slot__start")
+    appointments = Appointment.objects.filter(phone=profile.phone).select_related("slot__doctor", "clinic_visit").prefetch_related("payments").order_by("-slot__start")
     invoices = PatientInvoice.objects.filter(appointment__phone=profile.phone).select_related("appointment", "appointment__slot__doctor").order_by("-created_at")
     refunds = RefundRecord.objects.filter(payment__appointment__phone=profile.phone).select_related("payment")
-    return render(request, "booking/patient_portal.html", {"profile": profile, "appointments": appointments, "invoices": invoices, "refunds": refunds})
+    return render(request, "booking/patient_portal.html", {"profile": profile, "appointments": appointments, "invoices": invoices, "refunds": refunds, "now": timezone.now()})
 
 
 @login_required
@@ -116,7 +116,7 @@ def reception_queue(request):
                         previous_status = visit.status
                         visit.status = "cancelled"
                         visit.save(update_fields=["status", "updated_at"])
-                        enqueue_appointment_sms(visit.appointment, "cancelled")
+                        enqueue_appointment_sms(visit.appointment, "visit_cancelled")
                         AuditEvent.objects.create(
                             action="visit_cancelled", appointment=visit.appointment,
                             actor_label=request.user.get_username()[:100],
