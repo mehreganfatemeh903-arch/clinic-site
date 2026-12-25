@@ -1,13 +1,16 @@
 from datetime import timedelta
+import json
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
 from .models import Appointment, Doctor, Payment, Slot
 from .product_models import PatientProfile, DailyQueueCounter, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
+from .admin import VisitNoteAdmin
+from django.contrib.admin.sites import AdminSite
 
 
 User = get_user_model()
@@ -166,3 +169,37 @@ class ClinicProductWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 302)
         refund.refresh_from_db()
         self.assertEqual(refund.status, "refunded")
+
+
+    def test_booking_reschedule_and_cancel_enqueue_notifications(self):
+        phone = "09123334444"
+        response = self.client.post(reverse("book"), data=json.dumps({
+            "slot": self.slot.pk, "name": "بیمار گردش کار", "phone": phone,
+            "visit": "inperson", "payment_mode": "full",
+        }), content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        appointment = Appointment.objects.get(pk=response.json()["id"])
+        self.assertEqual(NotificationOutbox.objects.filter(recipient=phone).count(), 1)
+
+        target = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=2))
+        response = self.client.post(reverse("appointment_manage_action", args=[appointment.manage_token]), {
+            "action": "reschedule", "slot": target.pk,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(NotificationOutbox.objects.filter(recipient=phone).count(), 2)
+
+        response = self.client.post(reverse("appointment_manage_action", args=[appointment.manage_token]), {
+            "action": "cancel",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(NotificationOutbox.objects.filter(recipient=phone).count(), 3)
+
+    def test_sensitive_medical_admin_is_superuser_only(self):
+        request = RequestFactory().get("/admin/")
+        staff_user = User.objects.create_user(username="limited-staff", password="Strong-pass-12345", is_staff=True)
+        request.user = staff_user
+        model_admin = VisitNoteAdmin(VisitNote, AdminSite())
+        self.assertFalse(model_admin.has_view_permission(request))
+        staff_user.is_superuser = True
+        request.user = staff_user
+        self.assertTrue(model_admin.has_view_permission(request))

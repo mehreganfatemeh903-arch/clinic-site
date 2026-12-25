@@ -1,5 +1,21 @@
 from django.contrib import admin
-from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Slot, Payment, LaunchInvoice, LaunchPayment, PatientProfile, DailyQueueCounter, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
+from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Slot, Payment, LaunchInvoice, LaunchPayment, PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
+from .product_models import DailyQueueCounter
+
+
+class SuperuserOnlyAdmin(admin.ModelAdmin):
+    """Keep patient identity, clinical and finance records out of generic staff admin access."""
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser
 
 
 @admin.register(Doctor)
@@ -126,14 +142,14 @@ class LaunchPaymentAdmin(admin.ModelAdmin):
 
 
 @admin.register(PatientProfile)
-class PatientProfileAdmin(admin.ModelAdmin):
+class PatientProfileAdmin(SuperuserOnlyAdmin):
     list_display = ("user", "phone", "birth_date", "created_at")
     search_fields = ("user__username", "user__first_name", "user__last_name", "phone")
     readonly_fields = ("created_at",)
 
 
 @admin.register(DailyQueueCounter)
-class DailyQueueCounterAdmin(admin.ModelAdmin):
+class DailyQueueCounterAdmin(SuperuserOnlyAdmin):
     list_display = ("day", "last_number")
     readonly_fields = ("day", "last_number")
     def has_add_permission(self, request): return False
@@ -142,14 +158,14 @@ class DailyQueueCounterAdmin(admin.ModelAdmin):
 
 
 @admin.register(ClinicVisit)
-class ClinicVisitAdmin(admin.ModelAdmin):
+class ClinicVisitAdmin(SuperuserOnlyAdmin):
     list_display = ("appointment", "status", "checked_in_at", "queue_number", "referred_to")
     list_filter = ("status", "checked_in_at")
     search_fields = ("appointment__patient_name", "appointment__phone")
 
 
 @admin.register(VisitNote)
-class VisitNoteAdmin(admin.ModelAdmin):
+class VisitNoteAdmin(SuperuserOnlyAdmin):
     list_display = ("appointment", "doctor", "author", "is_final", "created_at")
     list_filter = ("doctor", "is_final", "created_at")
     search_fields = ("appointment__patient_name", "appointment__phone", "diagnosis", "note")
@@ -162,7 +178,7 @@ class VisitNoteAdmin(admin.ModelAdmin):
 
 
 @admin.register(PatientInvoice)
-class PatientInvoiceAdmin(admin.ModelAdmin):
+class PatientInvoiceAdmin(SuperuserOnlyAdmin):
     list_display = ("number", "appointment", "subtotal", "discount", "total", "status", "created_at")
     list_filter = ("status", "created_at")
     search_fields = ("number", "appointment__patient_name", "appointment__phone")
@@ -170,7 +186,7 @@ class PatientInvoiceAdmin(admin.ModelAdmin):
 
 
 @admin.register(RefundRecord)
-class RefundRecordAdmin(admin.ModelAdmin):
+class RefundRecordAdmin(SuperuserOnlyAdmin):
     list_display = ("payment", "amount", "status", "reason", "created_at", "processed_by")
     list_filter = ("status", "created_at")
     search_fields = ("payment__appointment__patient_name", "payment__appointment__phone", "reason")
@@ -178,7 +194,7 @@ class RefundRecordAdmin(admin.ModelAdmin):
 
 
 @admin.register(NotificationOutbox)
-class NotificationOutboxAdmin(admin.ModelAdmin):
+class NotificationOutboxAdmin(SuperuserOnlyAdmin):
     list_display = ("channel", "recipient", "status", "attempts", "next_attempt_at", "sent_at")
     list_filter = ("channel", "status")
     search_fields = ("recipient", "last_error")
