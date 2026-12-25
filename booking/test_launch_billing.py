@@ -25,7 +25,7 @@ class LaunchInvoiceTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "ثبت یا تمدید دامنه")
         self.assertContains(response, "خرید هاست و فضای میزبانی")
-        self.assertContains(response, "2,600,000")
+        self.assertContains(response, "2600000")
 
     def test_draft_invoice_is_not_publicly_accessible(self):
         self.invoice.status = "draft"
