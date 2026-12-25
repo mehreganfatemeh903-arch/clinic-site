@@ -238,7 +238,10 @@ class ClinicProductWorkflowTests(TestCase):
         admin = User.objects.create_superuser(username="analytics-admin", email="analytics@example.com", password="Strong-pass-12345")
         Payment.objects.create(appointment=self.appointment, mode="full", amount=250000, status="paid")
         self.client.force_login(admin)
-        response = self.client.get(reverse("analytics_dashboard"))
+        response = self.client.get(reverse("analytics_dashboard"), {
+            "from": timezone.localdate().isoformat(),
+            "to": (timezone.localdate() + timedelta(days=2)).isoformat(),
+        })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["appointment_total"], 1)
         self.assertEqual(response.context["active_total"], 1)
