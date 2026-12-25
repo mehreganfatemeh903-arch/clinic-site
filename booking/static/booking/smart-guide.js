@@ -5,34 +5,48 @@
   const answer = document.getElementById("smart-guide-answer");
   if (!form || !field || !answer) return;
 
-  const responses = [
-    { keys: ["رزرو", "نوبت", "وقت"], text: "برای رزرو، به بخش «دریافت نوبت» بروید؛ پزشک، نوع ویزیت و زمان آزاد را انتخاب کنید، سپس اطلاعات ضروری را وارد و درخواست را ثبت کنید. زمان‌ها از ظرفیت ثبت‌شده سامانه خوانده می‌شوند." },
-    { keys: ["لغو", "تغییر", "جابجا", "عوض"], text: "از پیوند خصوصی مدیریت نوبت که پس از ثبت درخواست نمایش داده می‌شود استفاده کنید. اگر نوبت پرداخت‌شده باشد، برای تغییر یا لغو باید با کلینیک هماهنگ کنید." },
-    { keys: ["پرداخت", "پول", "درگاه", "هزینه"], text: "ثبت درخواست نوبت و پرداخت موفق دو وضعیت جدا هستند. تا زمانی که درگاه بانکی واقعی به سامانه متصل و تأیید نشده باشد، پرداخت آنلاین واقعی فعال محسوب نمی‌شود." },
-    { keys: ["پزشک", "دکتر", "تخصص"], text: "در بخش پزشکان می‌توانید نام یا تخصص را جست‌وجو کنید. فهرست از اطلاعات ثبت‌شده کلینیک دریافت می‌شود." },
-    { keys: ["آنلاین", "تصویری", "متنی"], text: "نوع ویزیت را در مرحله دوم رزرو انتخاب کنید. امکان انتخاب هر نوع ویزیت به فعال بودن آن برای پزشک و ظرفیت موجود وابسته است." },
-    { keys: ["پیگیری", "وضعیت", "کد"], text: "پس از ثبت درخواست، پیوند اختصاصی پیگیری نمایش داده می‌شود. آن پیوند محرمانه است؛ آن را فقط در اختیار خودتان نگه دارید." }
-  ];
-
-  function respond(question) {
-    const normalized = String(question || "").trim().toLocaleLowerCase("fa");
-    if (!normalized) return "لطفاً موضوع موردنظر را بنویسید یا یکی از گزینه‌ها را انتخاب کنید.";
-    const match = responses.find(item => item.keys.some(key => normalized.includes(key)));
-    if (match) return match.text;
-    if (/(درد|علائم|دارو|درمان|تشخیص|نسخه|اورژانس)/.test(normalized)) {
-      return "این راهنما امکان ارزیابی علائم، تشخیص یا پیشنهاد دارو ندارد. برای تصمیم پزشکی با پزشک دارای صلاحیت تماس بگیرید؛ در وضعیت اورژانسی از خدمات فوریت‌های پزشکی محل خود کمک بگیرید.";
+  async function respond(question) {
+    const value = String(question || "").trim();
+    if (!value) return "لطفاً موضوع موردنظر را بنویسید یا یکی از گزینه‌ها را انتخاب کنید.";
+    if (/(\d{10,}|09[۰-۹0-9]{9}|کد ملی|شماره ملی)/.test(value)) {
+      return "برای حفظ حریم خصوصی، شماره تماس، کد ملی یا شناسه نوبت را در این راهنما وارد نکنید. از پیوند خصوصی مدیریت نوبت استفاده کنید.";
     }
-    return "برای راهنمایی دقیق‌تر، درباره یکی از این موضوع‌ها بپرسید: رزرو نوبت، پزشکان، نوع ویزیت، پیگیری، لغو یا وضعیت پرداخت. این راهنما فقط از اطلاعات ثابت سامانه استفاده می‌کند.";
+    const url = new URL("/api/guide/", window.location.origin);
+    url.searchParams.set("q", value.slice(0, 180));
+    try {
+      const response = await fetch(url.toString(), {
+        method: "GET",
+        credentials: "same-origin",
+        headers: { "Accept": "application/json" },
+        cache: "no-store"
+      });
+      if (!response.ok) throw new Error("guide_unavailable");
+      const data = await response.json();
+      if (!data || typeof data.answer !== "string") throw new Error("invalid_guide_response");
+      return data.answer;
+    } catch (_) {
+      return "راهنمای آنلاین موقتاً در دسترس نیست. می‌توانید از بخش پرسش‌های رایج استفاده کنید یا با پذیرش هماهنگ شوید.";
+    }
+  }
+
+  async function submit(question) {
+    answer.setAttribute("aria-busy", "true");
+    answer.textContent = "در حال بررسی اطلاعات راهنما…";
+    try {
+      answer.textContent = await respond(question);
+    } finally {
+      answer.removeAttribute("aria-busy");
+    }
   }
 
   form.addEventListener("submit", event => {
     event.preventDefault();
-    answer.textContent = respond(field.value);
+    submit(field.value);
   });
   document.querySelectorAll("[data-guide-question]").forEach(button => {
     button.addEventListener("click", () => {
       field.value = button.getAttribute("data-guide-question") || "";
-      answer.textContent = respond(field.value);
+      submit(field.value);
     });
   });
 })();
