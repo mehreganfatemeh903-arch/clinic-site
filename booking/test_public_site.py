@@ -31,6 +31,8 @@ class PublicExperienceTests(TestCase):
         self.assertIn('data-parallax="svg"', html)
         self.assertIn("booking/motion.css", html)
         self.assertIn("booking/motion.js", html)
+        self.assertIn("booking/smart-guide.js", html)
+        self.assertIn("/api/guide/", html)
         from django.contrib.staticfiles import finders
         self.assertTrue(finders.find("booking/design-content.json"))
         self.assertIn('data-counter-source="doctor-showcase"', html)
