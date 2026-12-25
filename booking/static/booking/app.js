@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const $ = (i) => document.getElementById(i);
-const S = {}; let step = 0, filter = "ALL", docs = [], slots = [];
+const S = {}; let step = 0, filter = "ALL", docs = [], slots = [], slotRequest = 0;
 const TITLES = ["\u0627\u0646\u062a\u062e\u0627\u0628 \u067e\u0632\u0634\u06a9", "\u0627\u0646\u062a\u062e\u0627\u0628 \u0634\u06cc\u0648\u0647 \u0648\u06cc\u0632\u06cc\u062a", "\u0627\u0646\u062a\u062e\u0627\u0628 \u0631\u0648\u0632 \u0648 \u0633\u0627\u0639\u062a", "\u0645\u0634\u062e\u0635\u0627\u062a \u0628\u06cc\u0645\u0627\u0631"];
 const TYPES = [["inperson", "\u0648\u06cc\u0632\u06cc\u062a \u062d\u0636\u0648\u0631\u06cc"], ["video", "\u062f\u0631\u062e\u0648\u0627\u0633\u062a \u0645\u0634\u0627\u0648\u0631\u0647 \u062a\u0635\u0648\u06cc\u0631\u06cc"], ["text", "\u062f\u0631\u062e\u0648\u0627\u0633\u062a \u0645\u0634\u0627\u0648\u0631\u0647 \u0645\u062a\u0646\u06cc"]];
 const initials = (name) => String(name || "").trim().slice(0, 1) || "پ";
@@ -10,13 +10,32 @@ const opt = (x, on, fn, c) => { const b = el("button", x, (c || "") + (on ? " on
 const fa = (s) => String(s).replace(/\d/g, (d) => "\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9"[d]);
 const en = (s) => String(s).replace(/[\u06f0-\u06f9]/g, (c) => "\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9".indexOf(c)).replace(/[\u0660-\u0669]/g, (c) => "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669".indexOf(c));
 const dayLabel = (d) => { const p = d.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fa-IR", { weekday: "long", day: "numeric", month: "long" }); };
-const getJSON = (u) => fetch(u, { credentials: "same-origin" }).then((r) => r.json());
+const getJSON = (u) => fetch(u, { credentials: "same-origin", cache: "no-store" }).then(async (r) => {
+  let data;
+  try { data = await r.json(); } catch (_) { throw new Error("invalid_json"); }
+  if (!r.ok) { const error = new Error(data?.error || "request_failed"); error.status = r.status; error.data = data; throw error; }
+  return data;
+});
 const cookie = (n) => { const m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; };
 const msg = (t) => { $("msg").textContent = t || ""; };
 const docById = (id) => docs.find((d) => d.id === id);
-const loadSlots = () => S.doc ? getJSON("/api/slots/?doctor=" + S.doc).then((r) => { slots = r.slots; }) : Promise.resolve();
+const loadSlots = () => {
+  if (!S.doc) { slots = []; return Promise.resolve(); }
+  const request = ++slotRequest;
+  return getJSON("/api/slots/?doctor=" + encodeURIComponent(S.doc)).then((r) => {
+    if (!Array.isArray(r.slots)) throw new Error("invalid_slots_response");
+    if (request === slotRequest) slots = r.slots;
+  });
+};
 const pick = (k, v) => { S[k] = v; msg(""); draw(); };
-const pickDoc = (id) => { S.doc = id; delete S.day; delete S.slot; delete S.time; msg(""); loadSlots().then(draw); };
+const pickDoc = (id) => {
+  S.doc = id; delete S.day; delete S.slot; delete S.time; slots = []; msg("");
+  draw();
+  loadSlots().then(draw).catch(() => {
+    slots = []; draw();
+    msg("دریافت زمان‌های این پزشک انجام نشد؛ اتصال را بررسی و دوباره تلاش کنید.");
+  });
+};
 const days = () => [...new Set(slots.map((s) => s.day))];
 function renderDoctorShowcase() {
   const host = $("doctor-showcase");
@@ -184,7 +203,22 @@ $("fast").onclick = () => {
     loadSlots().then(() => { step = S.type ? 3 : 1; draw(); $("book").scrollIntoView({ behavior: "smooth", block: "start" }); });
   }).catch(() => msg("دریافت زمان‌های آزاد انجام نشد؛ دوباره تلاش کنید."));
 };
-getJSON("/api/doctors/").then((r) => { docs = r.doctors; draw(); renderDoctorShowcase(); }).catch(() => { msg("\u062f\u0631\u06cc\u0627\u0641\u062a \u0641\u0647\u0631\u0633\u062a \u067e\u0632\u0634\u06a9\u0627\u0646 \u0645\u0648\u0641\u0642 \u0646\u0634\u062f."); });
+function loadDoctors() {
+  const host = $("doctor-showcase");
+  if (host) host.replaceChildren(el("p", "در حال دریافت فهرست پزشکان…", "loading-state"));
+  getJSON("/api/doctors/").then((r) => {
+    if (!Array.isArray(r.doctors)) throw new Error("invalid_doctors_response");
+    docs = r.doctors; draw(); renderDoctorShowcase();
+  }).catch(() => {
+    docs = []; draw();
+    if (!host) return;
+    host.replaceChildren(el("p", "دریافت فهرست پزشکان موفق نشد. دوباره تلاش کنید.", "empty-state"));
+    const retry = el("button", "تلاش دوباره", "button button-quiet");
+    retry.type = "button"; retry.addEventListener("click", loadDoctors); host.append(retry);
+    msg("دریافت فهرست پزشکان موفق نشد.");
+  });
+}
+loadDoctors();
 $("doctor-search")?.addEventListener("input", renderDoctorShowcase);
 $("mobile-menu-toggle")?.addEventListener("click", () => {
   const nav = $("primary-nav"); const open = nav.classList.toggle("is-open");
