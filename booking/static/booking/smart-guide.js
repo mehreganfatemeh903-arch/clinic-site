@@ -3,29 +3,39 @@
   const form = document.getElementById("smart-guide-form");
   const field = document.getElementById("smart-guide-question");
   const answer = document.getElementById("smart-guide-answer");
+  const status = document.getElementById("guide-status");
   if (!form || !field || !answer) return;
+
+  function csrfToken() {
+    const item = document.cookie.split("; ").find(part => part.startsWith("csrftoken="));
+    return item ? decodeURIComponent(item.slice("csrftoken=".length)) : "";
+  }
 
   async function respond(question) {
     const value = String(question || "").trim();
-    if (!value) return "لطفاً موضوع موردنظر را بنویسید یا یکی از گزینه‌ها را انتخاب کنید.";
-    if (/(\d{10,}|09[۰-۹0-9]{9}|کد ملی|شماره ملی)/.test(value)) {
-      return "برای حفظ حریم خصوصی، شماره تماس، کد ملی یا شناسه نوبت را در این راهنما وارد نکنید. از پیوند خصوصی مدیریت نوبت استفاده کنید.";
+    if (!value) return {answer: "لطفاً موضوع موردنظر را بنویسید یا یکی از گزینه‌ها را انتخاب کنید.", generative_ai: false};
+    if (/(\\d{7,}|[۰-۹]{7,}|[٠-٩]{7,}|[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,})/.test(value)) {
+      return {answer: "برای حفظ حریم خصوصی، شماره تماس، کد ملی، ایمیل یا شناسه نوبت را وارد نکنید.", generative_ai: false};
     }
-    const url = new URL("/api/guide/", window.location.origin);
-    url.searchParams.set("q", value.slice(0, 180));
+    const endpoint = form.dataset.apiUrl || "/api/guide/";
     try {
-      const response = await fetch(url.toString(), {
-        method: "GET",
+      const response = await fetch(endpoint, {
+        method: "POST",
         credentials: "same-origin",
-        headers: { "Accept": "application/json" },
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          "X-CSRFToken": csrfToken()
+        },
+        body: new URLSearchParams({q: value.slice(0, 180)}).toString(),
         cache: "no-store"
       });
       if (!response.ok) throw new Error("guide_unavailable");
       const data = await response.json();
       if (!data || typeof data.answer !== "string") throw new Error("invalid_guide_response");
-      return data.answer;
+      return data;
     } catch (_) {
-      return "راهنمای آنلاین موقتاً در دسترس نیست. می‌توانید از بخش پرسش‌های رایج استفاده کنید یا با پذیرش هماهنگ شوید.";
+      return {answer: "راهنمای آنلاین موقتاً در دسترس نیست. می‌توانید از بخش پرسش‌های رایج استفاده کنید یا با پذیرش هماهنگ شوید.", generative_ai: false};
     }
   }
 
@@ -33,7 +43,9 @@
     answer.setAttribute("aria-busy", "true");
     answer.textContent = "در حال بررسی اطلاعات راهنما…";
     try {
-      answer.textContent = await respond(question);
+      const result = await respond(question);
+      answer.textContent = result.answer;
+      if (status) status.textContent = result.generative_ai ? "پاسخ AI" : "راهنمای محلی";
     } finally {
       answer.removeAttribute("aria-busy");
     }

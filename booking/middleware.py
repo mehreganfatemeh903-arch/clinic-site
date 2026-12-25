@@ -17,9 +17,10 @@ class RequestSecurityMiddleware:
     def __call__(self, request):
         path = request.path
         login_post = request.method == "POST" and path in self.LOGIN_PATHS
+        guide_post = request.method == "POST" and path == "/api/guide/"
         protected = path == "/api/book/" or path.startswith("/appointment/manage/") or (
             path.startswith("/payment/mock/") and path.endswith("/result/")
-        ) or login_post
+        ) or login_post or guide_post
         if protected:
             try:
                 declared_length = int(request.META.get("CONTENT_LENGTH") or 0)
@@ -34,6 +35,8 @@ class RequestSecurityMiddleware:
                 digest = hashlib.sha256(address.encode("utf-8", "ignore")).hexdigest()[:24]
                 if path == "/api/book/":
                     bucket, limit = "book", self.BOOK_LIMIT
+                elif path == "/api/guide/":
+                    bucket, limit = "guide", 20
                 elif path.startswith("/appointment/manage/"):
                     bucket, limit = "manage", 10
                 elif path.startswith("/payment/mock/"):

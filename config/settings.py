@@ -71,6 +71,22 @@ WHITENOISE_AUTOREFRESH = DEBUG
 WHITENOISE_USE_FINDERS = DEBUG
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+AI_ASSISTANT_ENABLED = env_bool("AI_ASSISTANT_ENABLED", False)
+AI_ASSISTANT_API_KEY = os.environ.get("AI_ASSISTANT_API_KEY", "").strip()
+AI_ASSISTANT_MODEL = os.environ.get("AI_ASSISTANT_MODEL", "").strip()
+AI_ASSISTANT_API_URL = os.environ.get(
+    "AI_ASSISTANT_API_URL", "https://api.openai.com/v1/chat/completions"
+).strip()
+AI_ASSISTANT_TIMEOUT = int(os.environ.get("AI_ASSISTANT_TIMEOUT", "8"))
+if AI_ASSISTANT_ENABLED:
+    ai_url = urlparse(AI_ASSISTANT_API_URL)
+    if ai_url.scheme != "https" or not ai_url.netloc:
+        raise RuntimeError("AI_ASSISTANT_API_URL must use HTTPS.")
+    if not AI_ASSISTANT_API_KEY or not AI_ASSISTANT_MODEL:
+        raise RuntimeError("AI assistant requires AI_ASSISTANT_API_KEY and AI_ASSISTANT_MODEL.")
+    if AI_ASSISTANT_TIMEOUT < 3 or AI_ASSISTANT_TIMEOUT > 15:
+        raise RuntimeError("AI_ASSISTANT_TIMEOUT must be between 3 and 15 seconds.")
+
 PAYMENT_TEST_MODE = env_bool("PAYMENT_TEST_MODE", False)
 if not DEBUG and PAYMENT_TEST_MODE:
     raise RuntimeError("PAYMENT_TEST_MODE must never be enabled in production.")

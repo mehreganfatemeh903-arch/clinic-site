@@ -21,6 +21,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Payment, Slot, book, validate_public_slot
 from .notifications import enqueue_appointment_sms
+from .ai_assistant import contains_sensitive_input, generate_help_answer
 from .product_models import RefundRecord
 
 
@@ -58,15 +59,26 @@ def index(request):
 
 
 @never_cache
-@require_GET
+@require_POST
 def smart_guide(request):
-    """Privacy-safe help endpoint using verified clinic catalogue and booking rules only."""
-    question = (request.GET.get("q") or "").strip()[:180].translate(DIGITS).lower()
-    if not question:
+    """Privacy-safe support: live public catalogue first, optional generic AI last."""
+    raw_question = (request.POST.get("q") or "").strip()
+    if not raw_question:
         return JsonResponse({"error": "question_required"}, status=400)
-    if any(term in question for term in ("درد", "علائم", "دارو", "درمان", "تشخیص", "نسخه", "اورژانس", "بیماری")):
+    if len(raw_question) > 180:
+        return JsonResponse({"error": "question_too_long"}, status=400)
+    question = raw_question.translate(DIGITS).lower()
+    generative_ai = False
+
+    if contains_sensitive_input(question):
+        answer = "برای حفظ حریم خصوصی، شماره تماس، کد ملی، ایمیل یا شناسه نوبت را در این راهنما وارد نکنید. از پیوند خصوصی مدیریت نوبت استفاده کنید."
+        source = "privacy"
+    elif any(term in question for term in ("درد", "علائم", "دارو", "درمان", "تشخیص", "نسخه", "اورژانس", "بیماری")):
         answer = "این راهنما برای ارزیابی علائم، تشخیص یا پیشنهاد دارو طراحی نشده است. برای تصمیم پزشکی با پزشک دارای صلاحیت تماس بگیرید؛ در وضعیت اورژانسی از خدمات فوریت‌های پزشکی محل خود کمک بگیرید."
         source = "safety"
+    elif any(term in question for term in ("رزرو", "ثبت نوبت")):
+        answer = "برای ثبت درخواست، پزشک را انتخاب کنید، نوع ویزیت را مشخص کنید، از ظرفیت‌های آزاد زمان را برگزینید و در پایان نام و شماره تماس را وارد کنید. ظرفیت هنگام ثبت نهایی دوباره بررسی می‌شود. ثبت درخواست به معنی پرداخت موفق نیست."
+        source = "booking_policy"
     elif any(term in question for term in ("پزشک", "دکتر", "تخصص", "متخصص")):
         doctors_qs = Doctor.objects.filter(is_active=True).order_by("name")
         total = doctors_qs.count()
@@ -76,7 +88,7 @@ def smart_guide(request):
             answer += " تخصص‌های ثبت‌شده: " + "، ".join(specialties) + "."
         answer += " برای مشاهده نام پزشکان و انتخاب زمان، بخش پزشکان و رزرو را ببینید."
         source = "live_catalogue"
-    elif any(term in question for term in ("زمان", "ساعت", "ظرفیت", "خالی", "نزدیک", "آزاد", "نوبت")):
+    elif any(term in question for term in ("زمان", "ساعت", "ظرفیت", "خالی", "نزدیک", "آزاد")):
         now = timezone.now()
         candidates = Slot.objects.select_related("doctor").filter(
             doctor__is_active=True, start__gt=now, start__lt=now + timedelta(days=14)
@@ -110,9 +122,21 @@ def smart_guide(request):
         answer = "نوع ویزیت را در مرحله دوم رزرو انتخاب کنید. گزینه‌های قابل ارائه به تنظیمات واقعی هر پزشک و ظرفیت موجود وابسته‌اند؛ درخواست‌های مشاوره آنلاین پس از ثبت با پذیرش هماهنگ می‌شوند."
         source = "service_policy"
     else:
-        answer = "می‌توانم درباره پزشکان و تخصص‌ها، زمان‌های آزاد، رزرو و پیگیری، انواع ویزیت و وضعیت پرداخت راهنمایی کنم. لطفاً پرسش را در یکی از این موضوع‌ها محدود کنید."
-        source = "help"
-    return JsonResponse({"answer": answer, "source": source, "personal_data_used": False, "generative_ai": False})
+        answer = generate_help_answer(question)
+        if answer:
+            source = "generative_ai"
+            generative_ai = True
+        else:
+            answer = "می‌توانم درباره پزشکان و تخصص‌ها، زمان‌های آزاد، رزرو و پیگیری، انواع ویزیت و وضعیت پرداخت راهنمایی کنم. لطفاً پرسش را در یکی از این موضوع‌ها محدود کنید."
+            source = "help"
+    response = JsonResponse({
+        "answer": answer,
+        "source": source,
+        "personal_data_used": False,
+        "generative_ai": generative_ai,
+    })
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @require_GET
@@ -661,7 +685,6 @@ def analytics_dashboard(request):
     if role is None:
         return HttpResponseForbidden("شما مجوز دسترسی به گزارش‌ها را ندارید.")
     from datetime import date
-    from collections import defaultdict
     def parse_day(value):
         if not value:
             return None
@@ -690,19 +713,25 @@ def analytics_dashboard(request):
     daily = Counter()
     statuses = Counter()
     doctors = Counter()
-    paid_amount = 0
     payment_statuses = Counter()
+    visit_types = Counter()
+    weekdays = Counter()
+    paid_amount = 0
     for item in appointments:
         day = item.slot.start.date().isoformat()
         daily[day] += 1
         statuses["لغوشده" if item.cancelled else "فعال"] += 1
         doctors[item.slot.doctor.name] += 1
+        visit_types[item.get_visit_type_display()] += 1
+        weekdays[timezone.localtime(item.slot.start).weekday()] += 1
         for payment in item.payments.all():
             payment_statuses[payment.get_status_display()] += 1
             if payment.status == "paid":
                 paid_amount += payment.amount
     days = [(start_day + timedelta(days=i)).isoformat() for i in range((end_day - start_day).days + 1)]
+    weekday_names = ["دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه"]
     daily_rows = [{"label": day[5:], "value": daily[day]} for day in days]
+    weekday_rows = [{"label": weekday_names[i], "value": weekdays[i]} for i in range(7)]
     refund_total = 0
     if role == "admin":
         appointment_ids = [item.pk for item in appointments]
@@ -710,13 +739,25 @@ def analytics_dashboard(request):
             payment__appointment_id__in=appointment_ids, status="refunded"
         )
         refund_total = sum(refunds.values_list("amount", flat=True))
+    total = len(appointments)
     return render(request, "booking/analytics_dashboard.html", {
         "role": role, "start_day": start_day.isoformat(), "end_day": end_day.isoformat(),
-        "appointment_total": len(appointments), "active_total": statuses["فعال"],
-        "cancelled_total": statuses["لغوشده"], "daily_rows": daily_rows, "daily_max": max(daily.values(), default=0),
+        "appointment_total": total, "active_total": statuses["فعال"],
+        "cancelled_total": statuses["لغوشده"], "daily_rows": daily_rows,
+        "daily_max": max(daily.values(), default=0),
+        "status_max": max(statuses.values(), default=0),
+        "doctor_max": max(doctors.values(), default=0),
+        "payment_max": max(payment_statuses.values(), default=0),
+        "visit_max": max(visit_types.values(), default=0),
+        "weekday_max": max(weekdays.values(), default=0),
         "status_rows": [{"label": k, "value": v} for k, v in statuses.items()],
         "doctor_rows": [{"label": k, "value": v} for k, v in doctors.most_common(8)],
         "payment_rows": [{"label": k, "value": v} for k, v in payment_statuses.items()],
+        "visit_rows": [{"label": k, "value": v} for k, v in visit_types.items()],
+        "weekday_rows": weekday_rows,
+        "cancellation_rate": round(statuses["لغوشده"] * 100 / total, 1) if total else 0,
+        "average_daily": round(total / len(days), 1) if days else 0,
+        "can_export": role in {"admin", "reception"},
         "show_finance": role == "admin", "paid_amount": paid_amount,
         "refund_total": refund_total, "net_amount": max(0, paid_amount - refund_total),
     })
@@ -727,6 +768,8 @@ def analytics_dashboard(request):
 @never_cache
 @require_GET
 def appointment_report_csv(request):
+    if _staff_role(request.user) not in {"admin", "reception"}:
+        return HttpResponseForbidden("دسترسی به خروجی پرونده‌ها مجاز نیست.")
     from datetime import date
     def parse_day(value):
         if not value:
