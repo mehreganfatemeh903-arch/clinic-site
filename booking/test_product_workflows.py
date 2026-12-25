@@ -505,3 +505,12 @@ class ClinicProductWorkflowTests(TestCase):
         self.assertEqual(invoiceable_ids, {free_appointment.pk})
         self.assertNotIn(invoiced.appointment_id, invoiceable_ids)
         self.assertNotIn(cancelled_appointment.pk, invoiceable_ids)
+
+
+    def test_admin_dashboard_links_directly_to_contact_inquiry_inbox(self):
+        admin = User.objects.create_superuser(username="contact-inbox-shortcut", email="contact-shortcut@example.com", password="Strong-pass-12345")
+        self.client.force_login(admin)
+        response = self.client.get(reverse("staff_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse("admin:booking_contactinquiry_changelist"))
+        self.assertContains(response, "صندوق پیام‌های تماس")
