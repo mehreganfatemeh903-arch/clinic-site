@@ -37,6 +37,8 @@ class Appointment(models.Model):
     phone = models.CharField(max_length=11, validators=[RegexValidator(r"^09[0-9]{9}$")])
     visit_type = models.CharField(max_length=10, choices=VISIT)
     cancelled = models.BooleanField(default=False)
+    privacy_consent_at = models.DateTimeField(null=True, blank=True)
+    privacy_policy_version = models.CharField(max_length=20, blank=True)
     manage_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
 
     class Meta:

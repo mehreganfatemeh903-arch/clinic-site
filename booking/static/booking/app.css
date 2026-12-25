@@ -365,3 +365,9 @@ button:disabled{opacity:.48;cursor:not-allowed}
 #stage .row button{max-width:100%;white-space:normal;line-height:1.8}
 [data-theme="dark"] #stage .booking-context-note{background:#293A35;color:#E2EEE6}
 [data-theme="dark"] #stage .booking-service-note{background:#30362F;color:#E4DDCE}
+
+/* Explicit privacy consent in the public booking flow */
+.booking-consent{display:flex;align-items:flex-start;gap:10px;margin:16px 0 5px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:11px;line-height:2;color:var(--ink)}
+.booking-consent input{flex:0 0 auto;width:18px;height:18px;margin:3px 0 0;accent-color:var(--brand-700)}
+.booking-consent-links{margin:0 0 12px 28px;font-size:10px;color:var(--muted)}
+.booking-consent-links a{color:var(--brand-700);text-decoration:underline;text-underline-offset:3px}

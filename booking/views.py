@@ -176,6 +176,8 @@ def book_view(request):
         return fail("invalid")
     if not isinstance(data, dict):
         return fail("invalid")
+    if data.get("privacy_consent") is not True:
+        return JsonResponse({"error": "consent_required"}, status=400)
     try:
         slot = Slot.objects.select_related("doctor").get(pk=int(data["slot"]))
     except (ValueError, KeyError, TypeError, Slot.DoesNotExist):
@@ -194,6 +196,9 @@ def book_view(request):
     try:
         with transaction.atomic():
             appointment = book(slot, name, phone, visit)
+            appointment.privacy_consent_at = timezone.now()
+            appointment.privacy_policy_version = settings.PRIVACY_POLICY_VERSION
+            appointment.save(update_fields=["privacy_consent_at", "privacy_policy_version"])
             payment = Payment.objects.create(appointment=appointment, mode=mode, amount=amount)
             AuditEvent.objects.create(action="booking_created", appointment=appointment, details={"slot_id": slot.id, "visit_type": visit})
             enqueue_appointment_sms(appointment, "booked")
