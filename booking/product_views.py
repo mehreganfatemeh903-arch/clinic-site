@@ -233,19 +233,41 @@ def finance_dashboard(request):
 def create_patient_invoice(request):
     if _role(request.user) != "admin":
         raise PermissionDenied
-    appointment = get_object_or_404(Appointment, pk=request.POST.get("appointment"))
     try:
-        subtotal, discount = int(request.POST.get("subtotal", "0")), int(request.POST.get("discount", "0"))
+        appointment_id = int(request.POST.get("appointment", ""))
+        subtotal = int(request.POST.get("subtotal", "0"))
+        discount = int(request.POST.get("discount", "0"))
         if subtotal < 0 or discount < 0 or discount > subtotal:
             raise ValueError
     except (ValueError, TypeError):
-        return HttpResponseForbidden("مبلغ فاکتور معتبر نیست.")
-    invoice = PatientInvoice.objects.create(appointment=appointment, subtotal=subtotal, discount=discount, status="issued", issued_at=timezone.now(), created_by=request.user, description=request.POST.get("description", "").strip()[:500])
-    AuditEvent.objects.create(
-        action="invoice_issued", appointment=appointment,
-        actor_label=request.user.get_username()[:100],
-        details={"invoice_id": invoice.pk, "total": invoice.total},
-    )
+        return HttpResponseForbidden("اطلاعات نوبت یا مبلغ فاکتور معتبر نیست.")
+
+    # Serialize invoice issuance per appointment. Invoice balances are derived
+    # from that appointment's payment ledger, so a second invoice would count
+    # the same payments again and make the financial position ambiguous.
+    with transaction.atomic():
+        appointment = get_object_or_404(
+            Appointment.objects.select_for_update().select_related("slot"),
+            pk=appointment_id,
+        )
+        if appointment.cancelled:
+            return HttpResponseForbidden("برای نوبت لغوشده امکان صدور فاکتور وجود ندارد.")
+        if PatientInvoice.objects.filter(appointment=appointment).exists():
+            return HttpResponse("برای این نوبت قبلاً فاکتور صادر شده است؛ فاکتور جدید تکراری مجاز نیست.", status=409)
+        invoice = PatientInvoice.objects.create(
+            appointment=appointment,
+            subtotal=subtotal,
+            discount=discount,
+            status="issued",
+            issued_at=timezone.now(),
+            created_by=request.user,
+            description=request.POST.get("description", "").strip()[:500],
+        )
+        AuditEvent.objects.create(
+            action="invoice_issued", appointment=appointment,
+            actor_label=request.user.get_username()[:100],
+            details={"invoice_id": invoice.pk, "total": invoice.total},
+        )
     return redirect("finance_dashboard")
 
 
