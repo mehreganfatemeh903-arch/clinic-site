@@ -452,3 +452,34 @@ class ClinicProductWorkflowTests(TestCase):
         invoice = PatientInvoice.objects.get(appointment=self.appointment)
         event = AuditEvent.objects.get(action="invoice_issued", appointment=self.appointment)
         self.assertEqual(event.details, {"invoice_id": invoice.pk, "total": 225000})
+
+
+    def test_invoice_cannot_be_issued_twice_for_the_same_appointment(self):
+        admin = User.objects.create_superuser(username="duplicate-invoice-admin", email="duplicate-invoice@example.com", password="Strong-pass-12345")
+        self.client.force_login(admin)
+        payload = {
+            "appointment": self.appointment.pk,
+            "subtotal": "250000",
+            "discount": "0",
+            "description": "ویزیت",
+        }
+        first = self.client.post(reverse("create_patient_invoice"), payload)
+        self.assertEqual(first.status_code, 302)
+        second = self.client.post(reverse("create_patient_invoice"), payload)
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(PatientInvoice.objects.filter(appointment=self.appointment).count(), 1)
+        self.assertEqual(AuditEvent.objects.filter(action="invoice_issued", appointment=self.appointment).count(), 1)
+
+    def test_cancelled_appointment_cannot_receive_a_new_invoice(self):
+        admin = User.objects.create_superuser(username="cancelled-invoice-admin", email="cancelled-invoice@example.com", password="Strong-pass-12345")
+        self.appointment.cancelled = True
+        self.appointment.save(update_fields=["cancelled"])
+        self.client.force_login(admin)
+        response = self.client.post(reverse("create_patient_invoice"), {
+            "appointment": self.appointment.pk,
+            "subtotal": "250000",
+            "discount": "0",
+        })
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(PatientInvoice.objects.filter(appointment=self.appointment).exists())
+        self.assertFalse(AuditEvent.objects.filter(action="invoice_issued", appointment=self.appointment).exists())
