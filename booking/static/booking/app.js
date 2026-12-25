@@ -123,6 +123,8 @@ function draw() {
     const consent = el("label", "", "booking-consent");
     const checkbox = el("input");
     checkbox.type = "checkbox";
+    checkbox.id = "privacy-consent";
+    checkbox.required = true;
     checkbox.checked = Boolean(S.privacyConsent);
     checkbox.setAttribute("aria-label", "پذیرش سیاست حریم خصوصی و شرایط استفاده");
     checkbox.onchange = () => { S.privacyConsent = checkbox.checked; };
@@ -152,7 +154,7 @@ function submit() {
     body: JSON.stringify({ slot: S.slot, name: S.name.trim(), phone: tel, visit: S.type, payment_mode: S.payment_mode || "full", privacy_consent: S.privacyConsent === true }) })
     .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
     .then(({ ok, j }) => {
-      if (!ok) { msg(j.error === "taken" ? "\u0627\u06cc\u0646 \u0633\u0627\u0639\u062a \u0647\u0645\u06cc\u0646 \u062d\u0627\u0644\u0627 \u0631\u0632\u0631\u0648 \u0634\u062f\u061b \u0633\u0627\u0639\u062a \u062f\u06cc\u06af\u0631\u06cc \u0627\u0646\u062a\u062e\u0627\u0628 \u06a9\u0646\u06cc\u062f." : "\u0627\u0637\u0644\u0627\u0639\u0627\u062a \u0648\u0627\u0631\u062f\u0634\u062f\u0647 \u062f\u0631\u0633\u062a \u0646\u06cc\u0633\u062a.");
+if (!ok) { msg(j.error === "taken" ? "این ساعت همین حالا رزرو شد؛ ساعت دیگری انتخاب کنید." : j.error === "consent_required" ? "برای ثبت نوبت، پذیرش سیاست حریم خصوصی و شرایط استفاده الزامی است." : "اطلاعات واردشده درست نیست.");
         if (j.error === "taken") { delete S.slot; delete S.time; step = 2; return loadSlots().then(draw); } return; }
       if (!j.checkout_url) {
         msg("نوبت شما ثبت شد. پرداخت آنلاین در این نسخه فعال نیست؛ وضعیت نوبت از صفحه پیگیری قابل مشاهده است.");

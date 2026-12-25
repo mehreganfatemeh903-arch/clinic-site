@@ -64,7 +64,7 @@ class ApiTests(TestCase):
         slot = self.first_slot()
         for body in ({"slot": slot["id"], "name": "x", "phone": "123", "visit": "video", "privacy_consent": True},
                      {"slot": slot["id"], "name": "x", "phone": "09120000000", "visit": "zzz", "privacy_consent": True},
-                     {"slot": 999999, "name": "x", "phone": "09120000000", "visit": "video"},
+                     {"slot": 999999, "name": "x", "phone": "09120000000", "visit": "video", "privacy_consent": True},
                      [1, 2]):
             r = self.post(body)
             self.assertEqual((r.status_code, r.json()["error"]), (400, "invalid"))
