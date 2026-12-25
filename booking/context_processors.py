@@ -39,7 +39,19 @@ def clinic_branding(request):
     font_family = font_options.get(os.environ.get("CLINIC_BRAND_FONT", "Vazirmatn").strip(), font_options["Vazirmatn"])
     name = os.environ.get("CLINIC_BRAND_NAME", "آرامان").strip()[:60] or "آرامان"
     subtitle = os.environ.get("CLINIC_BRAND_SUBTITLE", "مرکز خدمات سلامت").strip()[:80] or "مرکز خدمات سلامت"
+    phone = os.environ.get("CLINIC_PHONE", "").strip()[:40]
+    phone_uri = re.sub(r"[^0-9+]", "", phone)
+    email = os.environ.get("CLINIC_EMAIL", "").strip()[:254]
+    if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email):
+        email = ""
+    clinic = {
+        "phone": phone, "phone_uri": phone_uri,
+        "email": email,
+        "address": os.environ.get("CLINIC_ADDRESS", "").strip()[:300],
+        "working_hours": os.environ.get("CLINIC_WORKING_HOURS", "").strip()[:200],
+    }
     return {
+        "clinic": clinic,
         "brand": {
             "name": name,
             "subtitle": subtitle,

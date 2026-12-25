@@ -44,4 +44,12 @@ class PublicExperienceTests(TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, 'name="robots" content="noindex,follow"')
-                self.assertContains(response, "اطلاعات تماس واقعی")
+                self.assertContains(response, "پس از تأیید رسمی مدیریت مرکز")
+
+    def test_privacy_and_terms_pages_are_present_and_clearly_marked_for_review(self):
+        for path in ("/privacy/", "/terms/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "پیش‌نویس فنی")
+                self.assertContains(response, 'name="robots" content="noindex,follow"')
