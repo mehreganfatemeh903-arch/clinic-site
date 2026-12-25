@@ -225,3 +225,4 @@ class AuditEvent(models.Model):
 
 # Additional customer-facing invoices for hosting, domain and launch services.
 from .launch_models import LaunchInvoice, LaunchPayment
+from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox

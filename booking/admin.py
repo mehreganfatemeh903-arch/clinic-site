@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Slot, Payment, LaunchInvoice, LaunchPayment
+from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Slot, Payment, LaunchInvoice, LaunchPayment, PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
 
 
 @admin.register(Doctor)
@@ -123,3 +123,54 @@ class LaunchPaymentAdmin(admin.ModelAdmin):
     def has_add_permission(self, request): return False
     def has_change_permission(self, request, obj=None): return False
     def has_delete_permission(self, request, obj=None): return False
+
+
+@admin.register(PatientProfile)
+class PatientProfileAdmin(admin.ModelAdmin):
+    list_display = ("user", "phone", "birth_date", "created_at")
+    search_fields = ("user__username", "user__first_name", "user__last_name", "phone")
+    readonly_fields = ("created_at",)
+
+
+@admin.register(ClinicVisit)
+class ClinicVisitAdmin(admin.ModelAdmin):
+    list_display = ("appointment", "status", "checked_in_at", "queue_number", "referred_to")
+    list_filter = ("status", "checked_in_at")
+    search_fields = ("appointment__patient_name", "appointment__phone")
+
+
+@admin.register(VisitNote)
+class VisitNoteAdmin(admin.ModelAdmin):
+    list_display = ("appointment", "doctor", "author", "is_final", "created_at")
+    list_filter = ("doctor", "is_final", "created_at")
+    search_fields = ("appointment__patient_name", "appointment__phone", "diagnosis", "note")
+    readonly_fields = ("author", "created_at", "updated_at")
+
+    def save_model(self, request, obj, form, change):
+        if not change and not obj.author_id:
+            obj.author = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(PatientInvoice)
+class PatientInvoiceAdmin(admin.ModelAdmin):
+    list_display = ("number", "appointment", "subtotal", "discount", "total", "status", "created_at")
+    list_filter = ("status", "created_at")
+    search_fields = ("number", "appointment__patient_name", "appointment__phone")
+    readonly_fields = ("number", "total", "created_at", "issued_at")
+
+
+@admin.register(RefundRecord)
+class RefundRecordAdmin(admin.ModelAdmin):
+    list_display = ("payment", "amount", "status", "reason", "created_at", "processed_by")
+    list_filter = ("status", "created_at")
+    search_fields = ("payment__appointment__patient_name", "payment__appointment__phone", "reason")
+    readonly_fields = ("payment", "amount", "reason", "created_at", "processed_at", "processed_by")
+
+
+@admin.register(NotificationOutbox)
+class NotificationOutboxAdmin(admin.ModelAdmin):
+    list_display = ("channel", "recipient", "status", "attempts", "next_attempt_at", "sent_at")
+    list_filter = ("channel", "status")
+    search_fields = ("recipient", "last_error")
+    readonly_fields = ("channel", "recipient", "subject", "body", "attempts", "last_error", "sent_at", "created_at")
