@@ -23,6 +23,12 @@ class RequestSecurityTests(TestCase):
     def test_staff_password_policy_accepts_a_long_unique_password(self):
         validate_password("A-long-unique-phrase!2026")
 
+    def test_health_endpoint_checks_database_and_cache(self):
+        response = self.client.get("/healthz/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+        self.assertIn("no-store", response["Cache-Control"])
+
     def test_security_headers_are_present(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)

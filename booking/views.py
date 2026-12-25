@@ -1,8 +1,11 @@
 import csv
 import json
+import uuid
 from datetime import datetime, timedelta
 
 from django.conf import settings
+from django.core.cache import cache
+from django.db import connection
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
@@ -26,6 +29,25 @@ DIGITS = str.maketrans(
 )
 RECEPTION_GROUP = "Clinic Reception"
 DOCTOR_GROUP = "Clinic Doctor"
+
+
+@never_cache
+@require_GET
+def healthz(request):
+    """Minimal readiness probe for the database and configured shared cache."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        key = f"healthz:{uuid.uuid4().hex}"
+        cache.set(key, "ok", timeout=5)
+        cache_ok = cache.get(key) == "ok"
+        cache.delete(key)
+        if not cache_ok:
+            raise RuntimeError("Cache readiness check failed.")
+    except Exception:
+        return JsonResponse({"status": "unavailable"}, status=503)
+    return JsonResponse({"status": "ok"})
 
 
 @ensure_csrf_cookie

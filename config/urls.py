@@ -4,6 +4,7 @@ from booking import views, product_views
 from booking.auth_views import ClinicLoginView
 
 urlpatterns = [
+    path("healthz/", views.healthz, name="healthz"),
     path("admin/", admin.site.urls),
     path("accounts/login/", ClinicLoginView.as_view(), name="login"),
     path("accounts/", include("django.contrib.auth.urls")),
