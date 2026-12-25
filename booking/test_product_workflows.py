@@ -7,7 +7,7 @@ from django.test import TestCase, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Appointment, Doctor, Payment, Slot
+from .models import Appointment, AuditEvent, Doctor, Payment, Slot
 from .product_models import PatientProfile, DailyQueueCounter, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
 from .admin import VisitNoteAdmin
 from django.contrib.admin.sites import AdminSite
@@ -173,8 +173,9 @@ class ClinicProductWorkflowTests(TestCase):
 
     def test_booking_reschedule_and_cancel_enqueue_notifications(self):
         phone = "09123334444"
+        free_slot = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=3))
         response = self.client.post(reverse("book"), data=json.dumps({
-            "slot": self.slot.pk, "name": "بیمار گردش کار", "phone": phone,
+            "slot": free_slot.pk, "name": "بیمار گردش کار", "phone": phone,
             "visit": "inperson", "payment_mode": "full",
         }), content_type="application/json")
         self.assertEqual(response.status_code, 200)
@@ -193,6 +194,30 @@ class ClinicProductWorkflowTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(NotificationOutbox.objects.filter(recipient=phone).count(), 3)
+
+    def test_patient_can_request_refund_only_for_own_paid_payment(self):
+        payment = Payment.objects.create(appointment=self.appointment, mode="full", amount=300000, status="paid")
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("request_refund", args=[payment.pk]), {
+            "amount": 100000, "reason": "درخواست بازپرداخت بیمار",
+        })
+        self.assertEqual(response.status_code, 302)
+        refund = RefundRecord.objects.get(payment=payment)
+        self.assertEqual(refund.status, "requested")
+        self.assertTrue(AuditEvent.objects.filter(action="refund_requested", payment=payment).exists())
+
+        foreign_slot = Slot.objects.create(doctor=self.other_doctor, start=timezone.now() + timedelta(days=4))
+        foreign_appointment = Appointment.objects.create(slot=foreign_slot, patient_name="بیمار دیگر", phone="09129998888", visit_type="inperson")
+        foreign_payment = Payment.objects.create(appointment=foreign_appointment, mode="full", amount=100000, status="paid")
+        response = self.client.post(reverse("request_refund", args=[foreign_payment.pk]), {
+            "amount": 100000, "reason": "درخواست غیرمجاز",
+        })
+        self.assertEqual(response.status_code, 404)
+
+    def test_cancelled_visit_cannot_be_checked_in_again(self):
+        visit = ClinicVisit.objects.create(appointment=self.appointment, status="cancelled")
+        with self.assertRaises(ValueError):
+            visit.check_in()
 
     def test_sensitive_medical_admin_is_superuser_only(self):
         request = RequestFactory().get("/admin/")

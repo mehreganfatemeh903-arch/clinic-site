@@ -44,8 +44,10 @@ class ClinicVisit(models.Model):
     def check_in(self):
         if self.appointment.cancelled:
             raise ValueError("نوبت لغوشده قابل پذیرش نیست.")
-        if self.status == "completed":
-            raise ValueError("ویزیت پایان‌یافته قابل پذیرش مجدد نیست.")
+        if self.status in {"completed", "cancelled"}:
+            raise ValueError("مراجعه پایان‌یافته یا لغوشده قابل پذیرش مجدد نیست.")
+        if self.checked_in_at:
+            return
         with transaction.atomic():
             if not self.checked_in_at:
                 checked_in_at = timezone.now()

@@ -8,7 +8,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .models import Appointment, Doctor, Payment
+from .models import Appointment, AuditEvent, Doctor, Payment
 from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord
 from .notifications import enqueue_appointment_sms
 
@@ -156,20 +156,30 @@ def create_patient_invoice(request):
 @never_cache
 @require_POST
 def request_refund(request, payment_id):
-    if _role(request.user) != "admin":
-        raise PermissionDenied
-    reason = request.POST.get("reason", "").strip()
+    is_admin = _role(request.user) == "admin"
+    profile = None if is_admin else PatientProfile.objects.filter(user=request.user).first()
+    if not is_admin and not profile:
+        raise PermissionDenied("حساب بیمار به پرونده معتبر متصل نیست.")
+    reason = request.POST.get("reason", "").strip()[:1000]
     try:
         amount = int(request.POST.get("amount", "0"))
     except (TypeError, ValueError):
         amount = 0
     with transaction.atomic():
-        payment = get_object_or_404(Payment.objects.select_for_update(), pk=payment_id, status="paid")
+        payments = Payment.objects.select_for_update().filter(pk=payment_id, status="paid")
+        if not is_admin:
+            payments = payments.filter(appointment__phone=profile.phone)
+        payment = get_object_or_404(payments)
         already = sum(payment.refund_records.filter(status__in=["requested", "approved", "refunded"]).values_list("amount", flat=True))
         if not reason or amount < 1 or already + amount > payment.amount:
             return HttpResponseForbidden("مبلغ یا دلیل استرداد معتبر نیست.")
-        RefundRecord.objects.create(payment=payment, amount=amount, reason=reason)
-    return redirect("finance_dashboard")
+        refund = RefundRecord.objects.create(payment=payment, amount=amount, reason=reason)
+        AuditEvent.objects.create(
+            action="refund_requested", payment=payment,
+            actor_label=request.user.get_username()[:100],
+            details={"refund_id": refund.pk, "amount": amount},
+        )
+    return redirect("finance_dashboard" if is_admin else "patient_portal")
 
 
 @login_required
@@ -198,6 +208,16 @@ def process_refund(request, refund_id):
         refund.processor_note = note
         refund.processed_at = timezone.now()
         refund.save(update_fields=["status", "processed_by", "processor_note", "processed_at"])
+        audit_action = {
+            "approve": "refund_approved",
+            "reject": "refund_rejected",
+            "mark_refunded": "refund_completed",
+        }[action]
+        AuditEvent.objects.create(
+            action=audit_action, payment=refund.payment,
+            actor_label=request.user.get_username()[:100],
+            details={"refund_id": refund.pk, "amount": refund.amount},
+        )
     return redirect("finance_dashboard")
 
 
