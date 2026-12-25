@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.utils import timezone
 
 from .product_models import ContactInquiry
@@ -44,6 +45,7 @@ class ContactInquiryForm(forms.ModelForm):
     def save(self, commit=True):
         inquiry = super().save(commit=False)
         inquiry.consent_at = timezone.now()
+        inquiry.consent_policy_version = settings.PRIVACY_POLICY_VERSION
         if commit:
             inquiry.save()
         return inquiry
