@@ -182,9 +182,10 @@ def run_browser_acceptance(doctor_id, weekday):
             require(any(item["id"] == doctor_id for item in doctor_api_data.get("doctors", [])),
                     "Seeded doctor is missing from the public doctor API.")
             page.goto(BASE_URL + f"/?doctor={doctor_id}#book", wait_until="domcontentloaded")
+            selected_doctor_data = next(item for item in doctor_api_data["doctors"] if item["id"] == doctor_id)
             page.get_by_text(
-                f"پزشک {doctor_api_data['doctors'][0]['name']} انتخاب شده است؛ برای دیدن زمان‌های قابل رزرو، شیوه ویزیت را انتخاب کنید."
-            ).wait_for(timeout=10000) if doctor_api_data["doctors"][0]["id"] == doctor_id else page.locator("#stage h3").wait_for()
+                f"پزشک {selected_doctor_data['name']} انتخاب شده است؛ برای دیدن زمان‌های قابل رزرو، شیوه ویزیت را انتخاب کنید."
+            ).wait_for(timeout=10000)
             page.goto(BASE_URL + "/", wait_until="domcontentloaded")
             page.locator("#doctor-showcase .doctor-card").first.wait_for(timeout=12000)
             expected_doctor_count = len(doctor_api_data.get("doctors", []))
