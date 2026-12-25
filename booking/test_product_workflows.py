@@ -514,3 +514,17 @@ class ClinicProductWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse("admin:booking_contactinquiry_changelist"))
         self.assertContains(response, "صندوق پیام‌های تماس")
+
+
+    def test_doctor_workspace_hides_note_form_for_closed_visits(self):
+        doctor_user = User.objects.create_user(username="closed-form-doctor", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Doctor")
+        doctor_user.groups.add(group)
+        self.doctor.user = doctor_user
+        self.doctor.save(update_fields=["user"])
+        ClinicVisit.objects.create(appointment=self.appointment, status="completed")
+        self.client.force_login(doctor_user)
+        response = self.client.get(reverse("doctor_workspace"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "این مراجعه بسته شده است")
+        self.assertNotContains(response, '<textarea name="note"')
