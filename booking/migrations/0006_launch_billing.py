@@ -1,13 +1,9 @@
 import uuid
+import booking.launch_models
 from django.conf import settings
 from django.db import migrations, models
 import django.core.validators
 import django.db.models.deletion
-import django.utils.timezone
-
-
-def make_invoice_number():
-    return "ARM-" + django.utils.timezone.now().strftime("%Y%m") + "-" + uuid.uuid4().hex[:8].upper()
 
 
 class Migration(migrations.Migration):
@@ -20,7 +16,7 @@ class Migration(migrations.Migration):
             name="LaunchInvoice",
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
-                ("invoice_number", models.CharField(default=make_invoice_number, editable=False, max_length=32, unique=True)),
+                ("invoice_number", models.CharField(default=booking.launch_models.make_invoice_number, editable=False, max_length=32, unique=True)),
                 ("public_token", models.UUIDField(default=uuid.uuid4, editable=False, unique=True)),
                 ("customer_name", models.CharField(max_length=150)),
                 ("customer_phone", models.CharField(blank=True, max_length=11, validators=[django.core.validators.RegexValidator(r"^09[0-9]{9}$")])),
