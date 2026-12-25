@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
+from collections import Counter
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
@@ -20,6 +21,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Payment, Slot, book, validate_public_slot
 from .notifications import enqueue_appointment_sms
+from .product_models import RefundRecord
 
 
 DIGITS = str.maketrans(
@@ -592,6 +594,71 @@ def staff_appointment_manage(request, appointment_id):
         "pending_payment": pending_payment,
         "available_slots": available_slots, "message": message,
     }, status=status)
+
+@login_required
+@never_cache
+@require_GET
+def analytics_dashboard(request):
+    role = _staff_role(request.user)
+    if role is None:
+        return HttpResponseForbidden("شما مجوز دسترسی به گزارش‌ها را ندارید.")
+    from datetime import date
+    from collections import defaultdict
+    def parse_day(value):
+        if not value:
+            return None
+        try:
+            return date.fromisoformat(value)
+        except (TypeError, ValueError):
+            return False
+    today = timezone.localdate()
+    start_day = parse_day(request.GET.get("from")) or (today - timedelta(days=29))
+    end_day = parse_day(request.GET.get("to")) or today
+    if start_day is False or end_day is False or end_day < start_day or (end_day - start_day).days > 365:
+        return JsonResponse({"error": "invalid_date_range"}, status=400)
+    qs = Appointment.objects.select_related("slot", "slot__doctor").prefetch_related("payments").filter(
+        slot__start__date__gte=start_day, slot__start__date__lte=end_day
+    )
+    if role == "doctor":
+        doctor = Doctor.objects.filter(user=request.user, is_active=True).first()
+        if doctor is None:
+            return HttpResponseForbidden("حساب شما به پروفایل پزشک فعال متصل نشده است.")
+        qs = qs.filter(slot__doctor=doctor)
+    appointments = list(qs.order_by("slot__start"))
+    daily = Counter()
+    statuses = Counter()
+    doctors = Counter()
+    paid_amount = 0
+    payment_statuses = Counter()
+    for item in appointments:
+        day = item.slot.start.date().isoformat()
+        daily[day] += 1
+        statuses["لغوشده" if item.cancelled else "فعال"] += 1
+        doctors[item.slot.doctor.name] += 1
+        for payment in item.payments.all():
+            payment_statuses[payment.get_status_display()] += 1
+            if payment.status == "paid":
+                paid_amount += payment.amount
+    days = [(start_day + timedelta(days=i)).isoformat() for i in range((end_day - start_day).days + 1)]
+    daily_rows = [{"label": day[5:], "value": daily[day]} for day in days]
+    refund_total = 0
+    if role == "admin":
+        appointment_ids = [item.pk for item in appointments]
+        refunds = RefundRecord.objects.filter(
+            payment__appointment_id__in=appointment_ids, status="refunded"
+        )
+        refund_total = sum(refunds.values_list("amount", flat=True))
+    return render(request, "booking/analytics_dashboard.html", {
+        "role": role, "start_day": start_day.isoformat(), "end_day": end_day.isoformat(),
+        "appointment_total": len(appointments), "active_total": statuses["فعال"],
+        "cancelled_total": statuses["لغوشده"], "daily_rows": daily_rows,
+        "status_rows": [{"label": k, "value": v} for k, v in statuses.items()],
+        "doctor_rows": [{"label": k, "value": v} for k, v in doctors.most_common(8)],
+        "payment_rows": [{"label": k, "value": v} for k, v in payment_statuses.items()],
+        "show_finance": role == "admin", "paid_amount": paid_amount,
+        "refund_total": refund_total, "net_amount": max(0, paid_amount - refund_total),
+    })
+
 
 @login_required
 @permission_required("booking.view_appointment", raise_exception=True)
