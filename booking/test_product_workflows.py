@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from .models import Appointment, AuditEvent, Doctor, Payment, Slot
 from .product_models import PatientProfile, DailyQueueCounter, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
-from .admin import VisitNoteAdmin
+from .admin import VisitNoteAdmin, AppointmentAdmin, PaymentAdmin, AuditEventAdmin
 from django.contrib.admin.sites import AdminSite
 
 
@@ -336,15 +336,29 @@ class ClinicProductWorkflowTests(TestCase):
         with self.assertRaises(ValueError):
             visit.check_in()
 
-    def test_sensitive_medical_admin_is_superuser_only(self):
+    def test_sensitive_medical_finance_and_audit_admins_are_superuser_only(self):
         request = RequestFactory().get("/admin/")
         staff_user = User.objects.create_user(username="limited-staff", password="Strong-pass-12345", is_staff=True)
-        request.user = staff_user
-        model_admin = VisitNoteAdmin(VisitNote, AdminSite())
-        self.assertFalse(model_admin.has_view_permission(request))
-        staff_user.is_superuser = True
-        request.user = staff_user
-        self.assertTrue(model_admin.has_view_permission(request))
+        superuser = User.objects.create_superuser(username="sensitive-admin", email="sensitive@example.com", password="Strong-pass-12345")
+        protected_admins = (
+            (VisitNote, VisitNoteAdmin),
+            (Appointment, AppointmentAdmin),
+            (Payment, PaymentAdmin),
+            (AuditEvent, AuditEventAdmin),
+        )
+        for model, admin_class in protected_admins:
+            with self.subTest(admin=admin_class.__name__):
+                model_admin = admin_class(model, AdminSite())
+                request.user = staff_user
+                self.assertFalse(model_admin.has_view_permission(request))
+                self.assertFalse(model_admin.has_add_permission(request))
+                self.assertFalse(model_admin.has_change_permission(request))
+                self.assertFalse(model_admin.has_delete_permission(request))
+                request.user = superuser
+                self.assertTrue(model_admin.has_view_permission(request))
+                self.assertTrue(model_admin.has_add_permission(request))
+                self.assertTrue(model_admin.has_change_permission(request))
+                self.assertTrue(model_admin.has_delete_permission(request))
 
 
     def test_reception_check_in_writes_audit_event(self):

@@ -42,7 +42,7 @@ class SlotAdmin(admin.ModelAdmin):
 
 
 @admin.register(Appointment)
-class AppointmentAdmin(admin.ModelAdmin):
+class AppointmentAdmin(SuperuserOnlyAdmin):
     list_display = ["patient_name", "phone", "slot", "visit_type", "cancelled"]
     list_filter = ["visit_type", "cancelled"]
     search_fields = ["patient_name", "phone"]
@@ -52,7 +52,7 @@ class AppointmentAdmin(admin.ModelAdmin):
 
 
 @admin.register(Payment)
-class PaymentAdmin(admin.ModelAdmin):
+class PaymentAdmin(SuperuserOnlyAdmin):
     list_display = ["reference", "appointment", "mode", "amount", "status", "created_at", "paid_at"]
     list_filter = ["mode", "status", "created_at"]
     search_fields = ["reference", "appointment__patient_name", "appointment__phone"]
@@ -82,7 +82,7 @@ class DoctorTimeOffAdmin(admin.ModelAdmin):
 
 
 @admin.register(AuditEvent)
-class AuditEventAdmin(admin.ModelAdmin):
+class AuditEventAdmin(SuperuserOnlyAdmin):
     list_display = ["action", "appointment", "payment", "actor_label", "created_at"]
     list_filter = ["action", "created_at"]
     readonly_fields = ["action", "appointment", "payment", "actor_label", "details", "created_at"]
