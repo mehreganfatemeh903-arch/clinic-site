@@ -345,3 +345,78 @@ class ClinicProductWorkflowTests(TestCase):
         staff_user.is_superuser = True
         request.user = staff_user
         self.assertTrue(model_admin.has_view_permission(request))
+
+
+    def test_reception_check_in_writes_audit_event(self):
+        user = User.objects.create_user(username="audit-reception", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Reception")
+        user.groups.add(group)
+        self.slot.start = timezone.now() + timedelta(minutes=30)
+        self.slot.save(update_fields=["start"])
+        self.client.force_login(user)
+        self.client.get(reverse("reception_queue"))
+        visit = ClinicVisit.objects.get(appointment=self.appointment)
+        response = self.client.post(reverse("reception_queue"), {"visit": visit.pk, "action": "check_in"})
+        self.assertEqual(response.status_code, 200)
+        event = AuditEvent.objects.get(action="visit_checked_in", appointment=self.appointment)
+        self.assertEqual(event.details["queue_number"], 1)
+        self.assertEqual(event.actor_label, user.username)
+
+    def test_reception_referral_writes_audit_event(self):
+        user = User.objects.create_user(username="audit-referral", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Reception")
+        user.groups.add(group)
+        self.slot.start = timezone.now() + timedelta(minutes=30)
+        self.slot.save(update_fields=["start"])
+        visit = ClinicVisit.objects.create(appointment=self.appointment, status="waiting", checked_in_at=timezone.now())
+        self.client.force_login(user)
+        response = self.client.post(reverse("reception_queue"), {
+            "visit": visit.pk, "action": "refer", "doctor": self.other_doctor.pk,
+            "reception_note": "ارجاع برای بررسی",
+        })
+        self.assertEqual(response.status_code, 200)
+        event = AuditEvent.objects.get(action="visit_referred", appointment=self.appointment)
+        self.assertEqual(event.details["doctor_id"], self.other_doctor.pk)
+
+    def test_reception_cancellation_writes_audit_and_queues_notification(self):
+        user = User.objects.create_user(username="audit-cancel", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Reception")
+        user.groups.add(group)
+        self.slot.start = timezone.now() + timedelta(minutes=30)
+        self.slot.save(update_fields=["start"])
+        visit = ClinicVisit.objects.create(appointment=self.appointment, status="waiting", checked_in_at=timezone.now())
+        self.client.force_login(user)
+        response = self.client.post(reverse("reception_queue"), {"visit": visit.pk, "action": "cancel"})
+        self.assertEqual(response.status_code, 200)
+        event = AuditEvent.objects.get(action="visit_cancelled", appointment=self.appointment)
+        self.assertEqual(event.details["previous_status"], "waiting")
+        self.assertTrue(NotificationOutbox.objects.filter(recipient=self.appointment.phone, body__contains="لغو شد").exists())
+
+    def test_doctor_note_audit_contains_metadata_not_clinical_text(self):
+        doctor_user = User.objects.create_user(username="audit-doctor", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Doctor")
+        doctor_user.groups.add(group)
+        self.doctor.user = doctor_user
+        self.doctor.save(update_fields=["user"])
+        self.client.force_login(doctor_user)
+        response = self.client.post(reverse("doctor_workspace"), {
+            "appointment": self.appointment.pk, "diagnosis": "تشخیص محرمانه",
+            "note": "جزئیات بالینی محرمانه", "prescription": "نسخه محرمانه", "is_final": "yes",
+        })
+        self.assertEqual(response.status_code, 200)
+        event = AuditEvent.objects.get(action="clinical_note_created", appointment=self.appointment)
+        self.assertEqual(event.details, {"doctor_id": self.doctor.pk, "final": True})
+        self.assertNotIn("note", event.details)
+        self.assertNotIn("diagnosis", event.details)
+
+    def test_invoice_issue_writes_financial_audit_event(self):
+        admin = User.objects.create_superuser(username="audit-finance", email="audit-finance@example.com", password="Strong-pass-12345")
+        self.client.force_login(admin)
+        response = self.client.post(reverse("create_patient_invoice"), {
+            "appointment": self.appointment.pk, "subtotal": "250000",
+            "discount": "25000", "description": "ویزیت",
+        })
+        self.assertEqual(response.status_code, 302)
+        invoice = PatientInvoice.objects.get(appointment=self.appointment)
+        event = AuditEvent.objects.get(action="invoice_issued", appointment=self.appointment)
+        self.assertEqual(event.details, {"invoice_id": invoice.pk, "total": 225000})

@@ -61,6 +61,11 @@ def reception_queue(request):
                     visit.check_in()
                     if first_check_in:
                         enqueue_appointment_sms(visit.appointment, "checked_in")
+                        AuditEvent.objects.create(
+                            action="visit_checked_in", appointment=visit.appointment,
+                            actor_label=request.user.get_username()[:100],
+                            details={"queue_number": visit.queue_number},
+                        )
                 message = "حضور بیمار ثبت شد و در صف انتظار قرار گرفت."
             except ValueError as exc:
                 message = str(exc)
@@ -76,11 +81,26 @@ def reception_queue(request):
                 visit.save(update_fields=["referred_to", "reception_note", "status", "updated_at"])
                 if previous_doctor_id != doctor.pk:
                     enqueue_appointment_sms(visit.appointment, "referred")
+                    AuditEvent.objects.create(
+                        action="visit_referred", appointment=visit.appointment,
+                        actor_label=request.user.get_username()[:100],
+                        details={"doctor_id": doctor.pk},
+                    )
                 message = f"بیمار با موفقیت به {doctor.name} ارجاع شد."
         elif action == "cancel":
-            visit.status = "cancelled"
-            visit.save(update_fields=["status", "updated_at"])
-            message = "وضعیت مراجعه لغو شد."
+            if visit.status in {"completed", "cancelled"}:
+                message = "مراجعه پایان‌یافته یا لغوشده قابل لغو مجدد نیست."
+            else:
+                previous_status = visit.status
+                visit.status = "cancelled"
+                visit.save(update_fields=["status", "updated_at"])
+                enqueue_appointment_sms(visit.appointment, "cancelled")
+                AuditEvent.objects.create(
+                    action="visit_cancelled", appointment=visit.appointment,
+                    actor_label=request.user.get_username()[:100],
+                    details={"previous_status": previous_status},
+                )
+                message = "وضعیت مراجعه لغو شد."
         else:
             message = "درخواست نامعتبر است."
     return render(request, "booking/reception_queue.html", {"visits": visits, "message": message, "today": today, "doctors": Doctor.objects.filter(is_active=True).order_by("name")})
@@ -119,12 +139,17 @@ def doctor_workspace(request):
             with transaction.atomic():
                 if visit is None:
                     visit = ClinicVisit.objects.create(appointment=appointment)
+                final_note = request.POST.get("is_final") == "yes"
                 VisitNote.objects.create(appointment=appointment, doctor=doctor, author=request.user,
                     diagnosis=request.POST.get("diagnosis", "").strip()[:500], note=note,
-                    prescription=request.POST.get("prescription", "").strip(),
-                    is_final=request.POST.get("is_final") == "yes")
-                visit.status = "completed" if request.POST.get("is_final") == "yes" else "in_progress"
+                    prescription=request.POST.get("prescription", "").strip(), is_final=final_note)
+                visit.status = "completed" if final_note else "in_progress"
                 visit.save(update_fields=["status", "updated_at"])
+                AuditEvent.objects.create(
+                    action="clinical_note_created", appointment=appointment,
+                    actor_label=request.user.get_username()[:100],
+                    details={"doctor_id": doctor.pk, "final": final_note},
+                )
             message = "یادداشت در پرونده ثبت شد."
     return render(request, "booking/doctor_workspace.html", {"doctor": doctor, "appointments": appointments, "message": message})
 
@@ -174,7 +199,12 @@ def create_patient_invoice(request):
             raise ValueError
     except (ValueError, TypeError):
         return HttpResponseForbidden("مبلغ فاکتور معتبر نیست.")
-    PatientInvoice.objects.create(appointment=appointment, subtotal=subtotal, discount=discount, status="issued", issued_at=timezone.now(), created_by=request.user, description=request.POST.get("description", "").strip()[:500])
+    invoice = PatientInvoice.objects.create(appointment=appointment, subtotal=subtotal, discount=discount, status="issued", issued_at=timezone.now(), created_by=request.user, description=request.POST.get("description", "").strip()[:500])
+    AuditEvent.objects.create(
+        action="invoice_issued", appointment=appointment,
+        actor_label=request.user.get_username()[:100],
+        details={"invoice_id": invoice.pk, "total": invoice.total},
+    )
     return redirect("finance_dashboard")
 
 
