@@ -41,6 +41,9 @@ def reception_queue(request):
     if _role(request.user) not in {"admin", "reception"}:
         return HttpResponseForbidden("دسترسی پذیرش مجاز نیست.")
     today = timezone.localdate()
+    todays_appointments = Appointment.objects.filter(slot__start__date=today, cancelled=False)
+    for appointment in todays_appointments.iterator():
+        ClinicVisit.objects.get_or_create(appointment=appointment)
     visits = ClinicVisit.objects.filter(appointment__slot__start__date=today).select_related("appointment", "appointment__slot__doctor", "referred_to").order_by("status", "checked_in_at", "queue_number", "appointment__slot__start")
     message = ""
     if request.method == "POST":
@@ -103,7 +106,7 @@ def finance_dashboard(request):
         raise PermissionDenied("فقط مدیر سامانه به گزارش مالی دسترسی دارد.")
     invoices = PatientInvoice.objects.select_related("appointment", "appointment__slot__doctor").order_by("-created_at")[:200]
     refunds = RefundRecord.objects.select_related("payment", "payment__appointment").order_by("-created_at")[:200]
-    paid_total = Payment.objects.filter(status="paid").aggregate_total if False else sum(Payment.objects.filter(status="paid").values_list("amount", flat=True))
+    paid_total = sum(Payment.objects.filter(status="paid").values_list("amount", flat=True))
     return render(request, "booking/finance_dashboard.html", {"invoices": invoices, "refunds": refunds, "paid_total": paid_total})
 
 
