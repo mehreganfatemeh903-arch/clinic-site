@@ -272,7 +272,7 @@ def run_browser_acceptance(doctor_id, weekday):
             page.locator("#start-time").fill("08:00")
             page.locator("#end-time").fill("12:00")
             page.locator("#slot-minutes").fill("30")
-            page.locator(".schedule-form button[type='submit']").click()
+            page.get_by_role("button", name="ثبت برنامه هفتگی").click()
             page.get_by_text("برنامه هفتگی پزشک با موفقیت ثبت شد.").wait_for()
             print("Browser acceptance passed: responsive layouts, mobile navigation, theme, booking, private follow-up, reception login, and schedule creation.")
         except Exception as exc:
