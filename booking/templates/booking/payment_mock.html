@@ -6,6 +6,47 @@
 <p class="notice notice-danger" role="alert">این درگاه بانکی واقعی نیست؛ هیچ وجهی دریافت یا منتقل نمی‌شود.</p>
 <div class="appointment-facts"><div><span>پزشک</span><strong>{{ payment.appointment.slot.doctor.name }}</strong></div><div><span>مراجعه‌کننده</span><strong>{{ payment.appointment.patient_name }}</strong></div><div><span>نوع پرداخت</span><strong>{{ payment.get_mode_display }}</strong></div><div><span>مبلغ آزمایشی</span><strong>{{ payment.amount|floatformat:0 }} ریال</strong></div></div>
 <p class="reference-code">شناسه آزمایشی: {{ payment.reference }}</p>
-<div class="row"><form method="post" action="{% url 'payment_mock_result' payment.reference %}">{% csrf_token %}<input type="hidden" name="action" value="success"><button class="btn pri" type="submit">شبیه‌سازی موفق</button></form><form method="post" action="{% url 'payment_mock_result' payment.reference %}">{% csrf_token %}<input type="hidden" name="action" value="fail"><button class="btn" type="submit">شبیه‌سازی ناموفق</button></form></div>
+<div class="row"><form class="payment-action-form" method="post" action="{% url 'payment_mock_result' payment.reference %}">{% csrf_token %}<input type="hidden" name="action" value="success"><button class="btn pri" type="submit">شبیه‌سازی موفق</button></form><form class="payment-action-form" method="post" action="{% url 'payment_mock_result' payment.reference %}">{% csrf_token %}<input type="hidden" name="action" value="fail"><button class="btn" type="submit">شبیه‌سازی ناموفق</button></form></div>
 <a class="btn" href="{{ manage_url }}">پیگیری نوبت</a>
-</section></main></body></html>
+<p id="payment-submit-status" class="notice" role="status" aria-live="polite" hidden></p>
+</section></main>
+<script>
+(() => {
+  "use strict";
+  document.querySelectorAll(".payment-action-form").forEach((form) => {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = event.submitter || form.querySelector("button[type=submit]");
+      const csrf = form.querySelector("input[name=csrfmiddlewaretoken]")?.value;
+      const status = document.getElementById("payment-submit-status");
+      if (!csrf || !button) {
+        form.submit();
+        return;
+      }
+      button.disabled = true;
+      status.hidden = false;
+      status.textContent = "در حال ثبت نتیجه پرداخت آزمایشی…";
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          credentials: "same-origin",
+          mode: "same-origin",
+          headers: {
+            "X-CSRFToken": csrf,
+            "X-Requested-With": "XMLHttpRequest"
+          },
+          body: new FormData(form)
+        });
+        if (!response.ok) {
+          throw new Error("ثبت نتیجه پرداخت انجام نشد. صفحه را تازه‌سازی و دوباره تلاش کنید.");
+        }
+        window.location.assign(response.url);
+      } catch (error) {
+        status.textContent = error.message || "ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.";
+        button.disabled = false;
+      }
+    });
+  });
+})();
+</script>
+</body></html>
