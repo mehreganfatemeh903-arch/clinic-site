@@ -161,6 +161,7 @@
               <button type="button" data-guide-question="چطور نوبتم را لغو کنم؟">لغو یا تغییر نوبت</button>
               <button type="button" data-guide-question="وضعیت پرداخت چیست؟">وضعیت پرداخت</button>
             </div>
+            {% if ai_assistant_enabled %}<label class="smart-guide-ai-consent" for="smart-guide-ai-consent"><input id="smart-guide-ai-consent" type="checkbox"> با ارسال همین پرسش عمومی به سرویس هوش مصنوعی پیکربندی‌شده برای تولید پاسخ موافقم. اطلاعات شخصی، پرونده بیمار و داده پزشکی ارسال نمی‌شود.</label>{% endif %}
             <button class="button button-primary" type="submit">دریافت راهنما <span aria-hidden="true">←</span></button>
           </form>
           <div id="smart-guide-answer" class="smart-guide-answer" role="status" aria-live="polite">یکی از موضوع‌ها را انتخاب کنید تا راهنمای مرتبط نمایش داده شود.</div>

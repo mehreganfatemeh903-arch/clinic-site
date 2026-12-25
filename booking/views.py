@@ -55,7 +55,10 @@ def healthz(request):
 
 @ensure_csrf_cookie
 def index(request):
-    return render(request, "booking/index.html", {"payment_test_mode": settings.PAYMENT_TEST_MODE})
+    return render(request, "booking/index.html", {
+        "payment_test_mode": settings.PAYMENT_TEST_MODE,
+        "ai_assistant_enabled": settings.AI_ASSISTANT_ENABLED,
+    })
 
 
 @never_cache
@@ -120,7 +123,8 @@ def smart_guide(request):
         answer = "نوع ویزیت را در مرحله دوم رزرو انتخاب کنید. گزینه‌های قابل ارائه به تنظیمات واقعی هر پزشک و ظرفیت موجود وابسته‌اند؛ درخواست‌های مشاوره آنلاین پس از ثبت با پذیرش هماهنگ می‌شوند."
         source = "service_policy"
     else:
-        answer = generate_help_answer(question)
+        ai_consent = request.POST.get("ai_consent") == "yes"
+        answer = generate_help_answer(question) if settings.AI_ASSISTANT_ENABLED and ai_consent else None
         if answer:
             source = "generative_ai"
             generative_ai = True

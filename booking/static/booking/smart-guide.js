@@ -4,6 +4,7 @@
   const field = document.getElementById("smart-guide-question");
   const answer = document.getElementById("smart-guide-answer");
   const status = document.getElementById("guide-status");
+  const aiConsent = document.getElementById("smart-guide-ai-consent");
   if (!form || !field || !answer) return;
 
   function csrfToken() {
@@ -14,7 +15,7 @@
   async function respond(question) {
     const value = String(question || "").trim();
     if (!value) return {answer: "لطفاً موضوع موردنظر را بنویسید یا یکی از گزینه‌ها را انتخاب کنید.", generative_ai: false};
-    if (/(\\d{7,}|[۰-۹]{7,}|[٠-٩]{7,}|[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,})/.test(value)) {
+    if (/(\d{7,}|[۰-۹]{7,}|[٠-٩]{7,}|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,})/.test(value)) {
       return {answer: "برای حفظ حریم خصوصی، شماره تماس، کد ملی، ایمیل یا شناسه نوبت را وارد نکنید.", generative_ai: false};
     }
     const endpoint = form.dataset.apiUrl || "/api/guide/";
@@ -27,7 +28,10 @@
           "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
           "X-CSRFToken": csrfToken()
         },
-        body: new URLSearchParams({q: value.slice(0, 180)}).toString(),
+        body: new URLSearchParams({
+          q: value.slice(0, 180),
+          ai_consent: aiConsent && aiConsent.checked ? "yes" : "no"
+        }).toString(),
         cache: "no-store"
       });
       if (!response.ok) throw new Error("guide_unavailable");
