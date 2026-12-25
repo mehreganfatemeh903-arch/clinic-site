@@ -1,5 +1,6 @@
 import json
 
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
@@ -13,6 +14,8 @@ from .models import Appointment, Doctor, Slot
 )
 class ApiTests(TestCase):
     def setUp(self):
+        cache.clear()
+        self.client.defaults["REMOTE_ADDR"] = "198.51.100.23"
         call_command("seed_demo", verbosity=0)
         self.doctor = Doctor.objects.first()
 
