@@ -233,6 +233,28 @@ class ClinicProductWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse("appointment_manage", args=[self.appointment.manage_token]))
 
+
+    def test_analytics_dashboard_shows_daily_and_role_scoped_metrics(self):
+        admin = User.objects.create_superuser(username="analytics-admin", email="analytics@example.com", password="Strong-pass-12345")
+        Payment.objects.create(appointment=self.appointment, mode="full", amount=250000, status="paid")
+        self.client.force_login(admin)
+        response = self.client.get(reverse("analytics_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["appointment_total"], 1)
+        self.assertEqual(response.context["active_total"], 1)
+        self.assertEqual(response.context["paid_amount"], 250000)
+        self.assertTrue(response.context["show_finance"])
+
+    def test_analytics_dashboard_rejects_invalid_date_range(self):
+        admin = User.objects.create_superuser(username="analytics-date-admin", email="analytics-date@example.com", password="Strong-pass-12345")
+        self.client.force_login(admin)
+        response = self.client.get(reverse("analytics_dashboard"), {"from": "bad-date"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_patient_cannot_access_staff_analytics(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse("analytics_dashboard")).status_code, 403)
+
     def test_finance_dashboard_reports_net_confirmed_payments_after_refund(self):
         admin = User.objects.create_superuser(username="net-finance-admin", email="net@example.com", password="Strong-pass-12345")
         payment = Payment.objects.create(appointment=self.appointment, mode="full", amount=300000, status="paid")
