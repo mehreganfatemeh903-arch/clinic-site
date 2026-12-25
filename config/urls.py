@@ -1,12 +1,41 @@
 from django.contrib import admin
+from django.contrib.auth import views as auth_views
 from django.urls import path, include
 from booking import views, product_views
 from booking.auth_views import ClinicLoginView
+
+PASSWORD_RESET_TEMPLATES = {
+    "template_name": "registration/password_reset.html",
+}
 
 urlpatterns = [
     path("healthz/", views.healthz, name="healthz"),
     path("admin/", admin.site.urls),
     path("accounts/login/", ClinicLoginView.as_view(), name="login"),
+    path(
+        "accounts/password_reset/",
+        auth_views.PasswordResetView.as_view(
+            **PASSWORD_RESET_TEMPLATES,
+            email_template_name="registration/password_reset_email.txt",
+            subject_template_name="registration/password_reset_subject.txt",
+        ),
+        name="password_reset",
+    ),
+    path(
+        "accounts/password_reset/done/",
+        auth_views.PasswordResetDoneView.as_view(**PASSWORD_RESET_TEMPLATES),
+        name="password_reset_done",
+    ),
+    path(
+        "accounts/reset/<uidb64>/<token>/",
+        auth_views.PasswordResetConfirmView.as_view(**PASSWORD_RESET_TEMPLATES),
+        name="password_reset_confirm",
+    ),
+    path(
+        "accounts/reset/done/",
+        auth_views.PasswordResetCompleteView.as_view(**PASSWORD_RESET_TEMPLATES),
+        name="password_reset_complete",
+    ),
     path("accounts/", include("django.contrib.auth.urls")),
     path("", views.index, name="home"),
     path("staff/", views.staff_dashboard, name="staff_dashboard"),
