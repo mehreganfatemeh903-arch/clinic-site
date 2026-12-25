@@ -3,7 +3,7 @@ import os
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import Q, Sum, Case, When, Value, IntegerField
 from django.db.models.functions import Coalesce
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
@@ -48,15 +48,36 @@ def reception_queue(request):
     todays_appointments = Appointment.objects.filter(slot__start__date=today, cancelled=False)
     for appointment in todays_appointments.iterator():
         ClinicVisit.objects.get_or_create(appointment=appointment)
-    visits = ClinicVisit.objects.filter(appointment__slot__start__date=today).select_related("appointment", "appointment__slot__doctor", "referred_to").order_by("status", "checked_in_at", "queue_number", "appointment__slot__start")
+    visits = (
+        ClinicVisit.objects.filter(
+            appointment__slot__start__date=today,
+            appointment__cancelled=False,
+        )
+        .annotate(status_order=Case(
+            When(status="waiting", then=Value(0)),
+            When(status="in_progress", then=Value(1)),
+            When(status="scheduled", then=Value(2)),
+            When(status="completed", then=Value(3)),
+            When(status="cancelled", then=Value(4)),
+            default=Value(5),
+            output_field=IntegerField(),
+        ))
+        .select_related("appointment", "appointment__slot__doctor", "referred_to")
+        .order_by("status_order", "queue_number", "appointment__slot__start")
+    )
     message = ""
     if request.method == "POST":
         action = request.POST.get("action")
-        visit = get_object_or_404(ClinicVisit.objects.select_related("appointment").filter(appointment__slot__start__date=today, appointment__cancelled=False), pk=request.POST.get("visit"))
-        if action == "check_in":
-            try:
-                with transaction.atomic():
-                    visit = ClinicVisit.objects.select_for_update().select_related("appointment").get(pk=visit.pk)
+        try:
+            with transaction.atomic():
+                visit = get_object_or_404(
+                    ClinicVisit.objects.select_for_update().select_related("appointment").filter(
+                        appointment__slot__start__date=today,
+                        appointment__cancelled=False,
+                    ),
+                    pk=request.POST.get("visit"),
+                )
+                if action == "check_in":
                     first_check_in = visit.checked_in_at is None
                     visit.check_in()
                     if first_check_in:
@@ -66,44 +87,50 @@ def reception_queue(request):
                             actor_label=request.user.get_username()[:100],
                             details={"queue_number": visit.queue_number},
                         )
-                message = "حضور بیمار ثبت شد و در صف انتظار قرار گرفت."
-            except ValueError as exc:
-                message = str(exc)
-        elif action == "refer":
-            doctor = get_object_or_404(Doctor, pk=request.POST.get("doctor"), is_active=True)
-            if visit.status not in {"waiting", "in_progress"}:
-                message = "ابتدا حضور بیمار را ثبت کنید؛ سپس ارجاع انجام می‌شود."
-            else:
-                previous_doctor_id = visit.referred_to_id
-                visit.referred_to = doctor
-                visit.reception_note = request.POST.get("reception_note", "").strip()[:500]
-                visit.status = "waiting"
-                visit.save(update_fields=["referred_to", "reception_note", "status", "updated_at"])
-                if previous_doctor_id != doctor.pk:
-                    enqueue_appointment_sms(visit.appointment, "referred")
-                    AuditEvent.objects.create(
-                        action="visit_referred", appointment=visit.appointment,
-                        actor_label=request.user.get_username()[:100],
-                        details={"doctor_id": doctor.pk},
+                    message = "حضور بیمار ثبت شد و در صف انتظار قرار گرفت."
+                elif action == "refer":
+                    doctor = get_object_or_404(
+                        Doctor.objects.filter(is_active=True),
+                        pk=request.POST.get("doctor"),
                     )
-                message = f"بیمار با موفقیت به {doctor.name} ارجاع شد."
-        elif action == "cancel":
-            if visit.status in {"completed", "cancelled"}:
-                message = "مراجعه پایان‌یافته یا لغوشده قابل لغو مجدد نیست."
-            else:
-                previous_status = visit.status
-                visit.status = "cancelled"
-                visit.save(update_fields=["status", "updated_at"])
-                enqueue_appointment_sms(visit.appointment, "cancelled")
-                AuditEvent.objects.create(
-                    action="visit_cancelled", appointment=visit.appointment,
-                    actor_label=request.user.get_username()[:100],
-                    details={"previous_status": previous_status},
-                )
-                message = "وضعیت مراجعه لغو شد."
-        else:
-            message = "درخواست نامعتبر است."
-    return render(request, "booking/reception_queue.html", {"visits": visits, "message": message, "today": today, "doctors": Doctor.objects.filter(is_active=True).order_by("name")})
+                    if visit.status not in {"waiting", "in_progress"}:
+                        message = "ابتدا حضور بیمار را ثبت کنید؛ سپس ارجاع انجام می‌شود."
+                    else:
+                        previous_doctor_id = visit.referred_to_id
+                        visit.referred_to = doctor
+                        visit.reception_note = request.POST.get("reception_note", "").strip()[:500]
+                        visit.status = "waiting"
+                        visit.save(update_fields=["referred_to", "reception_note", "status", "updated_at"])
+                        if previous_doctor_id != doctor.pk:
+                            enqueue_appointment_sms(visit.appointment, "referred")
+                            AuditEvent.objects.create(
+                                action="visit_referred", appointment=visit.appointment,
+                                actor_label=request.user.get_username()[:100],
+                                details={"doctor_id": doctor.pk},
+                            )
+                        message = f"بیمار با موفقیت به {doctor.name} ارجاع شد."
+                elif action == "cancel":
+                    if visit.status in {"completed", "cancelled"}:
+                        message = "مراجعه پایان‌یافته یا لغوشده قابل لغو مجدد نیست."
+                    else:
+                        previous_status = visit.status
+                        visit.status = "cancelled"
+                        visit.save(update_fields=["status", "updated_at"])
+                        enqueue_appointment_sms(visit.appointment, "cancelled")
+                        AuditEvent.objects.create(
+                            action="visit_cancelled", appointment=visit.appointment,
+                            actor_label=request.user.get_username()[:100],
+                            details={"previous_status": previous_status},
+                        )
+                        message = "وضعیت مراجعه لغو شد."
+                else:
+                    message = "درخواست نامعتبر است."
+        except (ValueError, TypeError):
+            message = "شناسه یا اطلاعات عملیات معتبر نیست."
+    return render(request, "booking/reception_queue.html", {
+        "visits": visits, "message": message, "today": today,
+        "doctors": Doctor.objects.filter(is_active=True).order_by("name"),
+    })
 
 
 @login_required
@@ -125,33 +152,47 @@ def doctor_workspace(request):
     ).select_related("slot", "clinic_visit").prefetch_related("clinical_notes").order_by("-slot__start")[:100]
     message = ""
     if request.method == "POST":
-        appointment = get_object_or_404(Appointment, pk=request.POST.get("appointment"), cancelled=False)
-        visit = ClinicVisit.objects.filter(appointment=appointment).first()
-        assigned_doctor_id = visit.referred_to_id if visit and visit.referred_to_id else appointment.slot.doctor_id
-        if assigned_doctor_id != doctor.pk:
-            raise PermissionDenied("این پرونده در حال حاضر به پزشک دیگری اختصاص دارد.")
         note = request.POST.get("note", "").strip()
-        if visit and visit.status in {"completed", "cancelled"}:
-            message = "این مراجعه بسته شده است؛ برای ثبت اصلاحیه باید فرایند الحاقیه مستقل تعریف شود."
-        elif not note:
+        if not note:
             message = "یادداشت ویزیت نمی‌تواند خالی باشد."
         else:
             with transaction.atomic():
-                if visit is None:
-                    visit = ClinicVisit.objects.create(appointment=appointment)
-                final_note = request.POST.get("is_final") == "yes"
-                VisitNote.objects.create(appointment=appointment, doctor=doctor, author=request.user,
-                    diagnosis=request.POST.get("diagnosis", "").strip()[:500], note=note,
-                    prescription=request.POST.get("prescription", "").strip(), is_final=final_note)
-                visit.status = "completed" if final_note else "in_progress"
-                visit.save(update_fields=["status", "updated_at"])
-                AuditEvent.objects.create(
-                    action="clinical_note_created", appointment=appointment,
-                    actor_label=request.user.get_username()[:100],
-                    details={"doctor_id": doctor.pk, "final": final_note},
+                appointment = get_object_or_404(
+                    Appointment.objects.select_for_update().select_related("slot"),
+                    pk=request.POST.get("appointment"),
+                    cancelled=False,
                 )
-            message = "یادداشت در پرونده ثبت شد."
-    return render(request, "booking/doctor_workspace.html", {"doctor": doctor, "appointments": appointments, "message": message})
+                visit = ClinicVisit.objects.select_for_update().filter(appointment=appointment).first()
+                assigned_doctor_id = visit.referred_to_id if visit and visit.referred_to_id else appointment.slot.doctor_id
+                if assigned_doctor_id != doctor.pk:
+                    raise PermissionDenied("این پرونده در حال حاضر به پزشک دیگری اختصاص دارد.")
+                if visit and visit.status in {"completed", "cancelled"}:
+                    message = "این مراجعه بسته شده است؛ برای ثبت اصلاحیه باید فرایند الحاقیه مستقل تعریف شود."
+                else:
+                    if visit is None:
+                        visit, _ = ClinicVisit.objects.get_or_create(appointment=appointment)
+                        visit = ClinicVisit.objects.select_for_update().get(pk=visit.pk)
+                    final_note = request.POST.get("is_final") == "yes"
+                    VisitNote.objects.create(
+                        appointment=appointment,
+                        doctor=doctor,
+                        author=request.user,
+                        diagnosis=request.POST.get("diagnosis", "").strip()[:500],
+                        note=note,
+                        prescription=request.POST.get("prescription", "").strip(),
+                        is_final=final_note,
+                    )
+                    visit.status = "completed" if final_note else "in_progress"
+                    visit.save(update_fields=["status", "updated_at"])
+                    AuditEvent.objects.create(
+                        action="clinical_note_created", appointment=appointment,
+                        actor_label=request.user.get_username()[:100],
+                        details={"doctor_id": doctor.pk, "final": final_note},
+                    )
+                    message = "یادداشت در پرونده ثبت شد."
+    return render(request, "booking/doctor_workspace.html", {
+        "doctor": doctor, "appointments": appointments, "message": message,
+    })
 
 
 def models_q_for_doctor(doctor):
