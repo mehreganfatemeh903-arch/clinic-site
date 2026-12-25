@@ -50,14 +50,18 @@ function renderDoctorShowcase() {
   }
   visible.forEach((d, i) => {
     const card = el("article", "", "doctor-card");
+    const profile = el("a", "", "doctor-profile-link");
+    profile.href = "/doctors/" + encodeURIComponent(d.id) + "/";
+    profile.setAttribute("aria-label", "مشاهده صفحه " + d.name);
     const avatar = el("div", initials(d.name), "doctor-avatar");
     avatar.setAttribute("aria-hidden", "true");
     const meta = el("div", "", "doctor-meta");
     meta.append(el("span", "\u067e\u0632\u0634\u06a9"), el("h3", d.name), el("p", d.specialty));
+    profile.append(avatar, meta);
     const action = opt("\u0631\u0632\u0631\u0648 \u0646\u0648\u0628\u062a \u0628\u0627 \u0627\u06cc\u0646 \u067e\u0632\u0634\u06a9", false, () => {
       pickDoc(d.id); step = 1; draw(); $("book").scrollIntoView({behavior:"smooth",block:"start"});
     }, "doctor-action");
-    card.append(avatar, meta, action); host.append(card);
+    card.append(profile, action); host.append(card);
   });
 }
 function draw() {
@@ -197,7 +201,14 @@ function loadDoctors() {
   if (host) host.replaceChildren(el("p", "در حال دریافت فهرست پزشکان…", "loading-state"));
   getJSON("/api/doctors/").then((r) => {
     if (!Array.isArray(r.doctors)) throw new Error("invalid_doctors_response");
-    docs = r.doctors; draw(); renderDoctorShowcase();
+    docs = r.doctors;
+    const requestedDoctor = Number(new URLSearchParams(window.location.search).get("doctor"));
+    if (Number.isInteger(requestedDoctor) && requestedDoctor > 0 && docById(requestedDoctor)) {
+      S.doc = requestedDoctor;
+      step = 1;
+      loadSlots().then(draw).catch(() => { slots = []; draw(); msg("دریافت زمان‌های این پزشک انجام نشد؛ اتصال را بررسی و دوباره تلاش کنید."); });
+    }
+    draw(); renderDoctorShowcase();
   }).catch(() => {
     docs = []; draw();
     if (!host) return;
