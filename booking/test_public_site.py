@@ -14,13 +14,38 @@ class PublicExperienceTests(TestCase):
         self.assertIn('id="smart-guide-answer"', html)
         self.assertIn('name="robots" content="index,follow', html)
 
+    def test_password_recovery_routes_render_and_reject_invalid_tokens(self):
+        from django.urls import reverse
+
+        login = self.client.get(reverse("login"))
+        self.assertEqual(login.status_code, 200)
+        self.assertContains(login, reverse("password_reset"))
+
+        reset = self.client.get(reverse("password_reset"))
+        self.assertEqual(reset.status_code, 200)
+        self.assertContains(reset, 'name="email"')
+
+        done = self.client.get(reverse("password_reset_done"))
+        self.assertEqual(done.status_code, 200)
+        self.assertContains(done, "درخواست بررسی شد")
+
+        invalid = self.client.get(reverse(
+            "password_reset_confirm",
+            kwargs={"uidb64": "MQ", "token": "invalid-token"},
+        ))
+        self.assertEqual(invalid.status_code, 200)
+        self.assertContains(invalid, "پیوند معتبر نیست")
+
+        complete = self.client.get(reverse("password_reset_complete"))
+        self.assertEqual(complete.status_code, 200)
+        self.assertContains(complete, reverse("login"))
+
     def test_private_pages_remain_noindex(self):
         from django.contrib.auth import get_user_model
         user = get_user_model().objects.create_user(username="public-site-test", password="test-only-password")
         self.client.force_login(user)
         response = self.client.get("/staff/")
         self.assertEqual(response.status_code, 403)
-
 
     def test_motion_theme_and_modular_design_assets_are_present(self):
         response = self.client.get("/")
@@ -53,7 +78,6 @@ class PublicExperienceTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, 'class="notice"')
                 self.assertContains(response, 'name="robots" content="noindex,follow"')
-
 
     def test_staff_and_patient_workspaces_are_noindex_and_keyboard_skippable(self):
         from django.contrib.auth import get_user_model
