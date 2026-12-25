@@ -104,16 +104,17 @@ def run_browser_acceptance(doctor_id, weekday):
             response = page.goto(BASE_URL + "/", wait_until="domcontentloaded", timeout=30000)
             print("Browser step: homepage response received.", flush=True)
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
-            guide_count = page.locator("#smart-guide-question").count()
-            guide_visible = page.locator("#smart-guide-question").is_visible() if guide_count == 1 else False
-            print(f"Smart guide question field count: {guide_count}; visible: {guide_visible}; page title: {page.title()}")
-            if guide_count != 1 or not guide_visible:
-                html_snapshot = page.content()
-                print(f"Smart guide markup present in response: {'smart-guide-form' in html_snapshot}")
-                print(f"Homepage body excerpt: {page.locator('body').inner_text()[:1200]}")
-                raise RuntimeError("Smart guide form is missing from the rendered homepage.")
-            page.locator("#smart-guide-question").fill("چطور نوبت رزرو کنم؟")
-            page.locator("#smart-guide-form").evaluate("(form) => form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))")
+            print("Browser step: waiting for the smart guide field.", flush=True)
+            try:
+                page.wait_for_selector("#smart-guide-question", state="visible", timeout=8000)
+            except Exception as exc:
+                print(f"Smart guide field did not become visible: {type(exc).__name__}: {exc}", flush=True)
+                raise
+            print("Browser step: smart guide field is visible.", flush=True)
+            page.locator("#smart-guide-question").fill("چطور نوبت رزرو کنم؟", timeout=8000)
+            print("Browser step: smart guide question entered.", flush=True)
+            page.locator("#smart-guide-form").dispatch_event("submit", timeout=8000)
+            print("Browser step: smart guide submit dispatched.", flush=True)
             page.wait_for_function(
                 "() => document.querySelector('#smart-guide-answer')?.textContent.includes('ثبت درخواست')",
                 timeout=15000,
