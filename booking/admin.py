@@ -60,7 +60,7 @@ class PaymentAdmin(SuperuserOnlyAdmin):
     ordering = ["-created_at"]
     def has_add_permission(self, request): return False
     def has_delete_permission(self, request, obj=None): return False
-    def has_view_permission(self, request, obj=None): return request.user.is_active and request.user.is_staff
+    def has_view_permission(self, request, obj=None): return super().has_view_permission(request, obj)
 
 
 @admin.register(DoctorSchedule)
