@@ -101,7 +101,7 @@ class LaunchPaymentInline(admin.TabularInline):
 
 
 @admin.register(LaunchInvoice)
-class LaunchInvoiceAdmin(admin.ModelAdmin):
+class LaunchInvoiceAdmin(SuperuserOnlyAdmin):
     list_display = ("invoice_number", "customer_name", "domain_name", "total_amount", "status", "created_at", "paid_at")
     list_filter = ("status", "created_at")
     search_fields = ("invoice_number", "customer_name", "customer_phone", "customer_email", "domain_name")
@@ -131,7 +131,7 @@ class LaunchInvoiceAdmin(admin.ModelAdmin):
 
 
 @admin.register(LaunchPayment)
-class LaunchPaymentAdmin(admin.ModelAdmin):
+class LaunchPaymentAdmin(SuperuserOnlyAdmin):
     list_display = ("invoice", "amount", "status", "authority", "ref_id", "created_at", "verified_at")
     list_filter = ("status", "created_at")
     search_fields = ("invoice__invoice_number", "invoice__customer_name", "authority", "ref_id")

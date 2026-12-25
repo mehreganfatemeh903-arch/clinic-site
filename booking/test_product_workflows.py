@@ -8,8 +8,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import Appointment, AuditEvent, Doctor, Payment, Slot
+from .launch_models import LaunchInvoice, LaunchPayment
 from .product_models import PatientProfile, DailyQueueCounter, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
-from .admin import VisitNoteAdmin, AppointmentAdmin, PaymentAdmin, AuditEventAdmin
+from .admin import VisitNoteAdmin, AppointmentAdmin, PaymentAdmin, AuditEventAdmin, LaunchInvoiceAdmin, LaunchPaymentAdmin
 from django.contrib.admin.sites import AdminSite
 
 
@@ -345,6 +346,8 @@ class ClinicProductWorkflowTests(TestCase):
             (Appointment, AppointmentAdmin),
             (Payment, PaymentAdmin),
             (AuditEvent, AuditEventAdmin),
+            (LaunchInvoice, LaunchInvoiceAdmin),
+            (LaunchPayment, LaunchPaymentAdmin),
         )
         for model, admin_class in protected_admins:
             with self.subTest(admin=admin_class.__name__):

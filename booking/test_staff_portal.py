@@ -6,6 +6,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Payment, Slot
+from .product_models import ClinicVisit
 
 
 class StaffPortalTests(TestCase):
@@ -41,6 +42,28 @@ class StaffPortalTests(TestCase):
         self.assertContains(response, "Own Patient")
         self.assertNotContains(response, "Other Patient")
         self.assertNotContains(response, "مدیریت نوبت")
+
+    def test_referred_appointments_appear_only_for_receiving_doctor_in_dashboard_and_analytics(self):
+        ClinicVisit.objects.create(
+            appointment=self.other_appointment, status="waiting", referred_to=self.doctor
+        )
+        original_user = self.User.objects.create_user(username="original-doctor", password="safe-pass")
+        original_user.groups.add(self.doctor_group)
+        self.other_doctor.user = original_user
+        self.other_doctor.save(update_fields=["user"])
+
+        self.client.force_login(self.doctor_user)
+        dashboard = self.client.get("/staff/")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertContains(dashboard, "Other Patient")
+        analytics = self.client.get("/reports/analytics/")
+        self.assertEqual(analytics.status_code, 200)
+        self.assertEqual(analytics.context["appointment_total"], 2)
+
+        self.client.force_login(original_user)
+        dashboard = self.client.get("/staff/")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertNotContains(dashboard, "Other Patient")
 
     def test_unlinked_doctor_is_denied(self):
         self.doctor.user = None

@@ -11,6 +11,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -382,7 +383,10 @@ def staff_dashboard(request):
         doctor = Doctor.objects.filter(user=request.user, is_active=True).first()
         if doctor is None:
             return HttpResponseForbidden("حساب شما به پروفایل پزشک فعال متصل نشده است.")
-        qs = qs.filter(slot__doctor=doctor)
+        qs = qs.filter(
+            (Q(slot__doctor=doctor) & (Q(clinic_visit__isnull=True) | Q(clinic_visit__referred_to__isnull=True)))
+            | Q(clinic_visit__referred_to=doctor)
+        )
     today = timezone.localdate()
     appointments = qs.filter(slot__start__date__gte=today).order_by("slot__start")[:100]
     context = {
