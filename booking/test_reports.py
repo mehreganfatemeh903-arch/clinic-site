@@ -3,7 +3,7 @@ import io
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.test import TestCase
 from django.utils import timezone
 
@@ -53,3 +53,19 @@ class AppointmentReportTests(TestCase):
             "/reports/appointments.csv?from=2026-12-31&to=2026-01-01"
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_doctor_role_cannot_export_other_patients_even_with_model_permission(self):
+        doctor = Doctor.objects.get(name="Clinic Doctor")
+        user = get_user_model().objects.create_user(
+            username="doctor-export", password="test-pass", is_staff=True
+        )
+        group, _ = Group.objects.get_or_create(name="Clinic Doctor")
+        permission = Permission.objects.get(
+            codename="view_appointment", content_type__app_label="booking"
+        )
+        user.groups.add(group)
+        user.user_permissions.add(permission)
+        doctor.user = user
+        doctor.save(update_fields=["user"])
+        self.client.force_login(user)
+        self.assertEqual(self.client.get("/reports/appointments.csv").status_code, 403)
