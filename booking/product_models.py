@@ -156,6 +156,7 @@ class ContactInquiry(models.Model):
     phone = models.CharField(max_length=11, blank=True)
     message = models.TextField(max_length=2000)
     consent_at = models.DateTimeField()
+    consent_policy_version = models.CharField(max_length=20, blank=True)
     status = models.CharField(max_length=12, choices=STATUS, default="new")
     created_at = models.DateTimeField(auto_now_add=True)
 
