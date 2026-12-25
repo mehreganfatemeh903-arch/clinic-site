@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .models import Appointment, Doctor, Payment
 from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord
+from .notifications import enqueue_appointment_sms
 
 
 def _role(user):
@@ -52,8 +53,11 @@ def reception_queue(request):
         if action == "check_in":
             try:
                 with transaction.atomic():
-                    visit = ClinicVisit.objects.select_for_update().get(pk=visit.pk)
+                    visit = ClinicVisit.objects.select_for_update().select_related("appointment").get(pk=visit.pk)
+                    first_check_in = visit.checked_in_at is None
                     visit.check_in()
+                    if first_check_in:
+                        enqueue_appointment_sms(visit.appointment, "checked_in")
                 message = "حضور بیمار ثبت شد و در صف انتظار قرار گرفت."
             except ValueError as exc:
                 message = str(exc)
@@ -62,10 +66,13 @@ def reception_queue(request):
             if visit.status not in {"waiting", "in_progress"}:
                 message = "ابتدا حضور بیمار را ثبت کنید؛ سپس ارجاع انجام می‌شود."
             else:
+                previous_doctor_id = visit.referred_to_id
                 visit.referred_to = doctor
                 visit.reception_note = request.POST.get("reception_note", "").strip()[:500]
                 visit.status = "waiting"
                 visit.save(update_fields=["referred_to", "reception_note", "status", "updated_at"])
+                if previous_doctor_id != doctor.pk:
+                    enqueue_appointment_sms(visit.appointment, "referred")
                 message = f"بیمار با موفقیت به {doctor.name} ارجاع شد."
         elif action == "cancel":
             visit.status = "cancelled"

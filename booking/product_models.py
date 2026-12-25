@@ -2,7 +2,7 @@ import uuid
 from datetime import timedelta
 from django.conf import settings
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 from .models import Appointment, Doctor, Payment
@@ -17,6 +17,14 @@ class PatientProfile(models.Model):
 
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.get_username()} ({self.phone})"
+
+
+class DailyQueueCounter(models.Model):
+    day = models.DateField(unique=True)
+    last_number = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f"صف {self.day}: {self.last_number}"
 
 
 class ClinicVisit(models.Model):
@@ -38,14 +46,17 @@ class ClinicVisit(models.Model):
             raise ValueError("نوبت لغوشده قابل پذیرش نیست.")
         if self.status == "completed":
             raise ValueError("ویزیت پایان‌یافته قابل پذیرش مجدد نیست.")
-        if not self.checked_in_at:
-            self.checked_in_at = timezone.now()
-            day_start = timezone.localtime(self.checked_in_at).replace(hour=0, minute=0, second=0, microsecond=0)
-            day_end = day_start + timedelta(days=1)
-            last = ClinicVisit.objects.filter(checked_in_at__gte=day_start, checked_in_at__lt=day_end).exclude(queue_number__isnull=True).order_by("-queue_number").first()
-            self.queue_number = (last.queue_number if last else 0) + 1
-        self.status = "waiting"
-        self.save(update_fields=["checked_in_at", "queue_number", "status", "updated_at"])
+        with transaction.atomic():
+            if not self.checked_in_at:
+                checked_in_at = timezone.now()
+                counter, _ = DailyQueueCounter.objects.get_or_create(day=timezone.localdate(checked_in_at))
+                counter = DailyQueueCounter.objects.select_for_update().get(pk=counter.pk)
+                counter.last_number += 1
+                counter.save(update_fields=["last_number"])
+                self.checked_in_at = checked_in_at
+                self.queue_number = counter.last_number
+            self.status = "waiting"
+            self.save(update_fields=["checked_in_at", "queue_number", "status", "updated_at"])
 
 
 class VisitNote(models.Model):
@@ -106,12 +117,13 @@ class RefundRecord(models.Model):
 
 class NotificationOutbox(models.Model):
     CHANNEL = [("email", "ایمیل"), ("sms", "پیامک")]
-    STATUS = [("pending", "در صف"), ("sent", "ارسال‌شده"), ("failed", "ناموفق")]
+    STATUS = [("pending", "در صف"), ("processing", "در حال ارسال"), ("sent", "ارسال‌شده"), ("failed", "ناموفق")]
     channel = models.CharField(max_length=8, choices=CHANNEL)
     recipient = models.CharField(max_length=254)
     subject = models.CharField(max_length=200, blank=True)
     body = models.TextField()
-    status = models.CharField(max_length=8, choices=STATUS, default="pending")
+    status = models.CharField(max_length=12, choices=STATUS, default="pending")
+    processing_at = models.DateTimeField(null=True, blank=True)
     attempts = models.PositiveSmallIntegerField(default=0)
     max_attempts = models.PositiveSmallIntegerField(default=5)
     next_attempt_at = models.DateTimeField(default=timezone.now)

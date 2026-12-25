@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Slot, Payment, LaunchInvoice, LaunchPayment, PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
+from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Slot, Payment, LaunchInvoice, LaunchPayment, PatientProfile, DailyQueueCounter, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
 
 
 @admin.register(Doctor)
@@ -130,6 +130,15 @@ class PatientProfileAdmin(admin.ModelAdmin):
     list_display = ("user", "phone", "birth_date", "created_at")
     search_fields = ("user__username", "user__first_name", "user__last_name", "phone")
     readonly_fields = ("created_at",)
+
+
+@admin.register(DailyQueueCounter)
+class DailyQueueCounterAdmin(admin.ModelAdmin):
+    list_display = ("day", "last_number")
+    readonly_fields = ("day", "last_number")
+    def has_add_permission(self, request): return False
+    def has_change_permission(self, request, obj=None): return False
+    def has_delete_permission(self, request, obj=None): return False
 
 
 @admin.register(ClinicVisit)

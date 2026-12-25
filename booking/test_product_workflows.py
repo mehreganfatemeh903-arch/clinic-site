@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import Appointment, Doctor, Payment, Slot
-from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
+from .product_models import PatientProfile, DailyQueueCounter, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
 
 
 User = get_user_model()
@@ -51,6 +51,10 @@ class ClinicProductWorkflowTests(TestCase):
         self.assertEqual(visit.status, "waiting")
         self.assertEqual(visit.queue_number, 1)
         self.assertIsNotNone(visit.checked_in_at)
+        self.assertEqual(DailyQueueCounter.objects.get(day=timezone.localdate()).last_number, 1)
+        self.assertEqual(NotificationOutbox.objects.filter(recipient=self.appointment.phone, body__contains="حضور").count(), 1)
+        self.client.post(reverse("reception_queue"), {"visit": visit.pk, "action": "check_in"})
+        self.assertEqual(NotificationOutbox.objects.filter(recipient=self.appointment.phone, body__contains="حضور").count(), 1)
 
     def test_doctor_workspace_is_scoped_to_assigned_doctor(self):
         doctor_user = User.objects.create_user(username="doctor", password="Strong-pass-12345")
@@ -82,7 +86,7 @@ class ClinicProductWorkflowTests(TestCase):
         other_slot = Slot.objects.create(doctor=self.other_doctor, start=timezone.now() + timedelta(days=3))
         other_appointment = Appointment.objects.create(slot=other_slot, patient_name="بیمار دیگر", phone="09122222222", visit_type="inperson")
         response = self.client.post(reverse("doctor_workspace"), {"appointment": other_appointment.pk, "note": "unauthorized"})
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 403)
 
     def test_invoice_calculates_total_and_balance_from_confirmed_payments(self):
         invoice = PatientInvoice.objects.create(appointment=self.appointment, subtotal=500000, discount=50000, status="issued")

@@ -16,6 +16,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Payment, Slot, book, validate_public_slot
+from .notifications import enqueue_appointment_sms
 
 
 DIGITS = str.maketrans(
@@ -91,6 +92,7 @@ def book_view(request):
             appointment = book(slot, name, phone, visit)
             payment = Payment.objects.create(appointment=appointment, mode=mode, amount=amount)
             AuditEvent.objects.create(action="booking_created", appointment=appointment, details={"slot_id": slot.id, "visit_type": visit})
+            enqueue_appointment_sms(appointment, "booked")
     except ValidationError:
         taken = Appointment.objects.filter(slot=slot, cancelled=False).exists()
         return fail("taken" if taken else "invalid")
@@ -209,6 +211,7 @@ def appointment_manage_action(request, token):
                     actor_label="patient", details={"source": "patient_cancellation"},
                 )
             AuditEvent.objects.create(action="booking_cancelled", appointment=appointment, actor_label="patient")
+            enqueue_appointment_sms(appointment, "cancelled")
             response = JsonResponse({"ok": True, "status": "cancelled"})
         elif action == "reschedule":
             try:
@@ -234,6 +237,7 @@ def appointment_manage_action(request, token):
                 action="booking_rescheduled", appointment=appointment, actor_label="patient",
                 details={"old_slot_id": old_slot_id, "new_slot_id": target.id},
             )
+            enqueue_appointment_sms(appointment, "rescheduled")
             response = JsonResponse({"ok": True, "status": "rescheduled"})
         else:
             return JsonResponse({"error": "invalid_action"}, status=400)
