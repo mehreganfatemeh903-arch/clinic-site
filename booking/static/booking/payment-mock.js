@@ -30,7 +30,9 @@
         });
 
         if (!response.ok) {
-          throw new Error("ثبت نتیجه پرداخت انجام نشد. صفحه را تازه‌سازی و دوباره تلاش کنید.");
+          const responseBody = (await response.clone().text()).slice(0, 500);
+          console.error("Mock payment POST rejected:", response.status, response.url, responseBody);
+          throw new Error(`ثبت نتیجه پرداخت انجام نشد (HTTP ${response.status}). صفحه را تازه‌سازی و دوباره تلاش کنید.`);
         }
 
         window.location.assign(response.url);
