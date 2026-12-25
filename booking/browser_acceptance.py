@@ -169,7 +169,24 @@ def run_browser_acceptance(doctor_id, weekday):
             require(initial_card_state["opacity"] == "1" and initial_card_state["visibility"] == "visible"
                     and initial_card_state["display"] != "none",
                     f"Doctor card is hidden before interaction: {initial_card_state}")
+            profile_link = page.locator("#doctor-showcase .doctor-profile-link").first
+            profile_href = profile_link.get_attribute("href")
+            require(profile_href and profile_href.startswith("/doctors/"),
+                    f"Doctor card does not link to its public profile: {profile_href}")
+            profile_response = page.request.get(BASE_URL + profile_href)
+            require(profile_response.status == 200, f"Doctor profile page failed: {profile_href}")
+            profile_html = profile_response.text()
+            require("ظرفیت‌های ثبت‌شده" in profile_html and "رزرو با این پزشک" in profile_html,
+                    "Doctor profile is missing its availability or booking action.")
             doctor_api_data = page.request.get(BASE_URL + "/api/doctors/").json()
+            require(any(item["id"] == doctor_id for item in doctor_api_data.get("doctors", [])),
+                    "Seeded doctor is missing from the public doctor API.")
+            page.goto(BASE_URL + f"/?doctor={doctor_id}#book", wait_until="domcontentloaded")
+            page.get_by_text(
+                f"پزشک {doctor_api_data['doctors'][0]['name']} انتخاب شده است؛ برای دیدن زمان‌های قابل رزرو، شیوه ویزیت را انتخاب کنید."
+            ).wait_for(timeout=10000) if doctor_api_data["doctors"][0]["id"] == doctor_id else page.locator("#stage h3").wait_for()
+            page.goto(BASE_URL + "/", wait_until="domcontentloaded")
+            page.locator("#doctor-showcase .doctor-card").first.wait_for(timeout=12000)
             expected_doctor_count = len(doctor_api_data.get("doctors", []))
             require(expected_doctor_count > 0, "Browser acceptance fixture returned no active doctors.")
             page.locator("#spec button").nth(1).click()
