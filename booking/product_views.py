@@ -212,6 +212,12 @@ def finance_dashboard(request):
     invoices = PatientInvoice.objects.select_related("appointment", "appointment__slot__doctor").order_by("-created_at")[:200]
     refunds = RefundRecord.objects.select_related("payment", "payment__appointment").order_by("-created_at")[:200]
     appointments = Appointment.objects.select_related("slot", "slot__doctor").order_by("-slot__start")[:200]
+    invoiceable_appointments = (
+        Appointment.objects.filter(cancelled=False)
+        .exclude(invoices__isnull=False)
+        .select_related("slot", "slot__doctor")
+        .order_by("-slot__start")[:200]
+    )
     paid_payments = Payment.objects.filter(status="paid").annotate(
         refunded=Coalesce(
             Sum("refund_records__amount", filter=Q(refund_records__status="refunded")),
@@ -223,6 +229,7 @@ def finance_dashboard(request):
     net_paid_total = max(0, paid_total - refunded_total)
     return render(request, "booking/finance_dashboard.html", {
         "invoices": invoices, "refunds": refunds, "appointments": appointments,
+        "invoiceable_appointments": invoiceable_appointments,
         "paid_total": paid_total, "refunded_total": refunded_total,
         "net_paid_total": net_paid_total,
     })
