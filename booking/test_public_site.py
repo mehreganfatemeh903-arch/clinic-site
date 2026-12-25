@@ -193,3 +193,61 @@ class PublicExperienceTests(TestCase):
         self.assertEqual(public_response.status_code, 200)
         self.assertContains(public_response, 'class="skip-link"')
         self.assertContains(public_response, 'id="main-content"')
+
+
+    def test_contact_inquiry_is_validated_and_saved_without_claiming_email_delivery(self):
+        from .product_models import ContactInquiry
+
+        response = self.client.post("/contact/", {
+            "full_name": "مراجع آزمایشی",
+            "phone": "09125551234",
+            "email": "",
+            "message": "برای دریافت اطلاعات بیشتر تماس بگیرید.",
+            "consent": "on",
+            "website": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "پیام شما ثبت شد.")
+        inquiry = ContactInquiry.objects.get(full_name="مراجع آزمایشی")
+        self.assertEqual(inquiry.phone, "09125551234")
+        self.assertTrue(inquiry.consent_at)
+        self.assertEqual(inquiry.status, "new")
+        self.assertNotContains(response, "ایمیل ارسال شد")
+
+    def test_contact_inquiry_requires_consent_and_a_valid_contact_method(self):
+        from .product_models import ContactInquiry
+
+        response = self.client.post("/contact/", {
+            "full_name": "مراجع بدون راه تماس",
+            "phone": "",
+            "email": "",
+            "message": "پیام آزمایشی",
+            "website": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "برای پیگیری پیام، شماره همراه یا ایمیل را وارد کنید.")
+        self.assertEqual(ContactInquiry.objects.count(), 0)
+
+        response = self.client.post("/contact/", {
+            "full_name": "مراجع بدون رضایت",
+            "phone": "09125551234",
+            "email": "",
+            "message": "پیام آزمایشی",
+            "website": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(ContactInquiry.objects.count(), 0)
+
+    def test_contact_honeypot_is_not_persisted(self):
+        from .product_models import ContactInquiry
+
+        response = self.client.post("/contact/", {
+            "full_name": "ربات آزمایشی",
+            "phone": "09125551234",
+            "message": "پیام ربات",
+            "consent": "on",
+            "website": "https://spam.invalid",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "پیام شما ثبت شد.")
+        self.assertEqual(ContactInquiry.objects.count(), 0)
