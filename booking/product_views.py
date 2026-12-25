@@ -333,10 +333,12 @@ def services_page(request):
     body = os.environ.get("CLINIC_SERVICES_TEXT", "").strip()[:3000] or (
         "برای مشاهده خدمات فعال، زمان‌های قابل رزرو و جزئیات هر خدمت با پذیرش مرکز هماهنگ کنید. هیچ خدمت یا تعرفه‌ای بدون تأیید مرکز اعلام نمی‌شود."
     )
+    service_doctors = Doctor.objects.filter(is_active=True).exclude(specialty="").order_by("specialty", "name")
     return render(request, "booking/public_info.html", {
         "page_key": "services", "page_title": "خدمات مرکز",
         "heading": "خدمات و نوبت‌دهی", "body": body,
-        "notice": "فهرست خدمات و تعرفه‌ها باید از اطلاعات رسمی و تأییدشده مرکز تکمیل شود.",
+        "service_doctors": service_doctors,
+        "notice": "فهرست تخصص‌ها از پزشکان فعال ثبت‌شده ساخته می‌شود. شرح خدمات، تعرفه‌ها و شرایط ارائه هر خدمت باید توسط مرکز تأیید شود.",
     })
 
 
