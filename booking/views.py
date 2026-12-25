@@ -736,7 +736,8 @@ def analytics_dashboard(request):
         day = timezone.localtime(item.slot.start).date().isoformat()
         daily[day] += 1
         statuses["لغوشده" if item.cancelled else "فعال"] += 1
-        assigned_doctor = item.clinic_visit.referred_to if item.clinic_visit_id and item.clinic_visit.referred_to_id else item.slot.doctor
+        clinic_visit = getattr(item, "clinic_visit", None)
+        assigned_doctor = clinic_visit.referred_to if clinic_visit and clinic_visit.referred_to_id else item.slot.doctor
         doctors[assigned_doctor.name] += 1
         visit_labels = {"inperson": "حضوری", "video": "تصویری", "text": "متنی"}
         visit_types[visit_labels.get(item.visit_type, item.get_visit_type_display())] += 1
