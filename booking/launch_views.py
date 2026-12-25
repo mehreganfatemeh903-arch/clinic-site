@@ -1,6 +1,6 @@
 from datetime import timedelta
-import os
 
+from django.conf import settings
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -35,7 +35,7 @@ def launch_invoice_pay(request, token):
             status="pending", created_at__gte=now - timedelta(minutes=20)
         ).first()
         if recent and recent.authority and recent.amount == invoice.total_amount:
-            host = "https://sandbox.zarinpal.com" if os.environ.get("ZARINPAL_SANDBOX", "").lower() in {"1", "true", "yes", "on"} else "https://www.zarinpal.com"
+            host = "https://sandbox.zarinpal.com" if settings.ZARINPAL_SANDBOX else "https://www.zarinpal.com"
             return redirect(f"{host}/pg/StartPay/{recent.authority}")
         if recent and recent.created_at >= now - timedelta(minutes=2):
             return HttpResponse("درخواست پرداخت قبلی در حال آماده‌سازی است؛ از ایجاد درخواست تکراری خودداری کنید و کمی بعد دوباره بررسی کنید.", status=409)

@@ -1,5 +1,5 @@
 import json
-import os
+from django.conf import settings
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -9,8 +9,8 @@ class GatewayError(Exception):
 
 
 def _config():
-    merchant_id = os.environ.get("ZARINPAL_MERCHANT_ID", "").strip()
-    sandbox = os.environ.get("ZARINPAL_SANDBOX", "false").strip().lower() in {"1", "true", "yes", "on"}
+    merchant_id = settings.ZARINPAL_MERCHANT_ID
+    sandbox = settings.ZARINPAL_SANDBOX
     if not merchant_id:
         raise GatewayError("درگاه زرین‌پال هنوز با شناسه پذیرنده پیکربندی نشده است.")
     host = "https://sandbox.zarinpal.com" if sandbox else "https://api.zarinpal.com"

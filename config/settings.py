@@ -47,7 +47,7 @@ if DATABASE_URL:
         raise RuntimeError("DATABASE_URL must use PostgreSQL.")
     DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "NAME": parsed.path.lstrip("/"), "USER": parsed.username or "", "PASSWORD": parsed.password or "", "HOST": parsed.hostname or "", "PORT": parsed.port or 5432, "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")), "OPTIONS": {"sslmode": os.environ.get("DB_SSLMODE", "require")} if not DEBUG else {}}}
 else:
-    if not DEBUG and env_bool("REQUIRE_POSTGRES", True):
+    if not DEBUG:
         raise RuntimeError("Production requires DATABASE_URL for PostgreSQL.")
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 
@@ -64,6 +64,10 @@ if not DEBUG and PAYMENT_TEST_MODE:
     raise RuntimeError("PAYMENT_TEST_MODE must never be enabled in production.")
 PAYMENT_DEPOSIT_AMOUNT = int(os.environ.get("PAYMENT_DEPOSIT_AMOUNT", "150000"))
 PAYMENT_FULL_AMOUNT = int(os.environ.get("PAYMENT_FULL_AMOUNT", "500000"))
+ZARINPAL_MERCHANT_ID = os.environ.get("ZARINPAL_MERCHANT_ID", "").strip()
+ZARINPAL_SANDBOX = env_bool("ZARINPAL_SANDBOX", False)
+if not DEBUG and ZARINPAL_SANDBOX:
+    raise RuntimeError("ZARINPAL_SANDBOX must be disabled in production.")
 if PAYMENT_DEPOSIT_AMOUNT <= 0 or PAYMENT_FULL_AMOUNT <= 0:
     raise RuntimeError("Payment amounts must be positive integers in Rial.")
 
@@ -96,6 +100,8 @@ EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.conso
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "15"))
+if EMAIL_TIMEOUT < 1 or EMAIL_TIMEOUT > 120:
+    raise RuntimeError("EMAIL_TIMEOUT must be between 1 and 120 seconds.")
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
