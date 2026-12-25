@@ -167,11 +167,15 @@ class ClinicProductWorkflowTests(TestCase):
         doctor_user.groups.add(group)
         self.other_doctor.user = doctor_user
         self.other_doctor.save(update_fields=["user"])
-        visit = ClinicVisit.objects.create(appointment=self.appointment, status="waiting", referred_to=self.other_doctor)
+        visit = ClinicVisit.objects.create(
+            appointment=self.appointment, status="waiting", referred_to=self.other_doctor,
+            reception_note="شرح پذیرش برای پزشک ارجاع‌گیرنده",
+        )
         self.client.force_login(doctor_user)
         response = self.client.get(reverse("doctor_workspace"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "بیمار اول")
+        self.assertContains(response, "شرح پذیرش برای پزشک ارجاع‌گیرنده")
         response = self.client.post(reverse("doctor_workspace"), {
             "appointment": self.appointment.pk, "note": "بررسی ارجاع", "diagnosis": "نیازمند پیگیری",
         })
