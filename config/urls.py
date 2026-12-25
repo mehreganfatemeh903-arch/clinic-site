@@ -48,6 +48,7 @@ urlpatterns = [
     path("finance/refunds/<int:refund_id>/process/", product_views.process_refund, name="process_refund"),
     path("about/", product_views.about_page, name="about"),
     path("services/", product_views.services_page, name="services"),
+    path("doctors/<int:doctor_id>/", product_views.doctor_detail, name="doctor_detail"),
     path("contact/", product_views.contact_page, name="contact"),
     path("privacy/", product_views.privacy_page, name="privacy"),
     path("terms/", product_views.terms_page, name="terms"),
