@@ -9,18 +9,22 @@ class RequestSecurityMiddleware:
     BOOK_LIMIT = 8
     PAYMENT_LIMIT = 20
     LOGIN_LIMIT = 10
-    LOGIN_PATHS = {"/accounts/login/", "/admin/login/"}
+    AUTH_POST_PATHS = {
+        "/accounts/login/",
+        "/accounts/password_reset/",
+        "/admin/login/",
+    }
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         path = request.path
-        login_post = request.method == "POST" and path in self.LOGIN_PATHS
+        auth_post = request.method == "POST" and path in self.AUTH_POST_PATHS
         guide_post = request.method == "POST" and path == "/api/guide/"
         protected = path == "/api/book/" or path.startswith("/appointment/manage/") or (
             path.startswith("/payment/mock/") and path.endswith("/result/")
-        ) or login_post or guide_post
+        ) or auth_post or guide_post
         if protected:
             try:
                 declared_length = int(request.META.get("CONTENT_LENGTH") or 0)
@@ -42,7 +46,7 @@ class RequestSecurityMiddleware:
                 elif path.startswith("/payment/mock/"):
                     bucket, limit = "payment", self.PAYMENT_LIMIT
                 else:
-                    bucket, limit = "login", self.LOGIN_LIMIT
+                    bucket, limit = "auth", self.LOGIN_LIMIT
                 key = f"rate:{bucket}:{digest}"
                 try:
                     cache.add(key, 0, timeout=self.WINDOW_SECONDS)
