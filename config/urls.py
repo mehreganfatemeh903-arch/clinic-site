@@ -1,12 +1,21 @@
 from django.contrib import admin
 from django.urls import path, include
-from booking import views
+from booking import views, product_views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("django.contrib.auth.urls")),
     path("", views.index, name="home"),
     path("staff/", views.staff_dashboard, name="staff_dashboard"),
+    path("staff/queue/", product_views.reception_queue, name="reception_queue"),
+    path("doctor/", product_views.doctor_workspace, name="doctor_workspace"),
+    path("patient/", product_views.patient_portal, name="patient_portal"),
+    path("finance/", product_views.finance_dashboard, name="finance_dashboard"),
+    path("finance/invoices/create/", product_views.create_patient_invoice, name="create_patient_invoice"),
+    path("finance/payments/<int:payment_id>/refund/", product_views.request_refund, name="request_refund"),
+    path("about/", product_views.about_page, name="about"),
+    path("services/", product_views.services_page, name="services"),
+    path("contact/", product_views.contact_page, name="contact"),
     path("staff/generate-slots/", views.staff_generate_slots, name="staff_generate_slots"),
     path("staff/schedule/", views.staff_schedule, name="staff_schedule"),
     path("staff/appointments/<int:appointment_id>/", views.staff_appointment_manage, name="staff_appointment_manage"),
