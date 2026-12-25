@@ -713,7 +713,7 @@ def analytics_dashboard(request):
     end_day = requested_end if requested_end is not None else today
     if end_day < start_day or (end_day - start_day).days > 365:
         return JsonResponse({"error": "invalid_date_range"}, status=400)
-    qs = Appointment.objects.select_related("slot", "slot__doctor").prefetch_related("payments").filter(
+    qs = Appointment.objects.select_related("slot", "slot__doctor", "clinic_visit", "clinic_visit__referred_to").prefetch_related("payments").filter(
         slot__start__date__gte=start_day, slot__start__date__lte=end_day
     )
     if role == "doctor":
@@ -736,7 +736,8 @@ def analytics_dashboard(request):
         day = timezone.localtime(item.slot.start).date().isoformat()
         daily[day] += 1
         statuses["لغوشده" if item.cancelled else "فعال"] += 1
-        doctors[item.slot.doctor.name] += 1
+        assigned_doctor = item.clinic_visit.referred_to if item.clinic_visit_id and item.clinic_visit.referred_to_id else item.slot.doctor
+        doctors[assigned_doctor.name] += 1
         visit_labels = {"inperson": "حضوری", "video": "تصویری", "text": "متنی"}
         visit_types[visit_labels.get(item.visit_type, item.get_visit_type_display())] += 1
         weekdays[timezone.localtime(item.slot.start).weekday()] += 1
