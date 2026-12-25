@@ -57,6 +57,64 @@ def index(request):
     return render(request, "booking/index.html", {"payment_test_mode": settings.PAYMENT_TEST_MODE})
 
 
+@never_cache
+@require_GET
+def smart_guide(request):
+    """Privacy-safe help endpoint using verified clinic catalogue and booking rules only."""
+    question = (request.GET.get("q") or "").strip()[:180].translate(DIGITS).lower()
+    if not question:
+        return JsonResponse({"error": "question_required"}, status=400)
+    if any(term in question for term in ("درد", "علائم", "دارو", "درمان", "تشخیص", "نسخه", "اورژانس", "بیماری")):
+        answer = "این راهنما برای ارزیابی علائم، تشخیص یا پیشنهاد دارو طراحی نشده است. برای تصمیم پزشکی با پزشک دارای صلاحیت تماس بگیرید؛ در وضعیت اورژانسی از خدمات فوریت‌های پزشکی محل خود کمک بگیرید."
+        source = "safety"
+    elif any(term in question for term in ("پزشک", "دکتر", "تخصص", "متخصص")):
+        doctors_qs = Doctor.objects.filter(is_active=True).order_by("name")
+        total = doctors_qs.count()
+        specialties = list(doctors_qs.values_list("specialty", flat=True).distinct()[:6])
+        answer = f"در حال حاضر {total} پزشک فعال در فهرست ثبت شده است."
+        if specialties:
+            answer += " تخصص‌های ثبت‌شده: " + "، ".join(specialties) + "."
+        answer += " برای مشاهده نام پزشکان و انتخاب زمان، بخش پزشکان و رزرو را ببینید."
+        source = "live_catalogue"
+    elif any(term in question for term in ("زمان", "ساعت", "ظرفیت", "خالی", "نزدیک", "آزاد", "نوبت")):
+        now = timezone.now()
+        candidates = Slot.objects.select_related("doctor").filter(
+            doctor__is_active=True, start__gt=now, start__lt=now + timedelta(days=14)
+        ).exclude(appointments__cancelled=False).order_by("start")[:500]
+        first = None
+        available_count = 0
+        for candidate in candidates:
+            try:
+                validate_public_slot(candidate, now=now)
+            except ValidationError:
+                continue
+            available_count += 1
+            if first is None:
+                first = candidate
+        if first is None:
+            answer = "در حال حاضر ظرفیت قابل رزروِ تأییدشده‌ای در بازه ۱۴ روز آینده پیدا نشد. بعداً دوباره بررسی کنید یا با پذیرش هماهنگ شوید."
+        else:
+            local = timezone.localtime(first.start)
+            answer = f"در بازه ۱۴ روز آینده دست‌کم {available_count} ظرفیت قابل رزرو در فهرست بررسی‌شده وجود دارد. نزدیک‌ترین زمان ثبت‌شده برای {first.doctor.name} ({first.doctor.specialty})، {local:%Y-%m-%d ساعت %H:%M} است. ظرفیت هنگام ثبت نهایی دوباره بررسی می‌شود."
+        source = "live_availability"
+    elif any(term in question for term in ("پرداخت", "پول", "درگاه", "هزینه", "بیعانه")):
+        if settings.PAYMENT_TEST_MODE:
+            answer = "این محیط روی حالت پرداخت آزمایشی تنظیم شده است؛ هیچ وجه واقعی دریافت یا منتقل نمی‌شود."
+        else:
+            answer = "درگاه بانکی واقعی در این نسخه فعال نیست. ثبت درخواست نوبت پرداخت محسوب نمی‌شود؛ پرداخت فقط پس از بررسی رسید خارج از سامانه و تأیید دستی کارکنان ثبت می‌شود."
+        source = "payment_policy"
+    elif any(term in question for term in ("لغو", "تغییر", "جابجا", "عوض", "پیگیری", "وضعیت")):
+        answer = "برای پیگیری یا مدیریت نوبت از پیوند خصوصی نمایش‌داده‌شده پس از ثبت درخواست استفاده کنید. پیوند را محرمانه نگه دارید. نوبت پرداخت‌شده برای تغییر یا لغو به هماهنگی با کلینیک نیاز دارد."
+        source = "booking_policy"
+    elif any(term in question for term in ("آنلاین", "تصویری", "متنی", "حضوری", "مشاوره")):
+        answer = "نوع ویزیت را در مرحله دوم رزرو انتخاب کنید. گزینه‌های قابل ارائه به تنظیمات واقعی هر پزشک و ظرفیت موجود وابسته‌اند؛ درخواست‌های مشاوره آنلاین پس از ثبت با پذیرش هماهنگ می‌شوند."
+        source = "service_policy"
+    else:
+        answer = "می‌توانم درباره پزشکان و تخصص‌ها، زمان‌های آزاد، رزرو و پیگیری، انواع ویزیت و وضعیت پرداخت راهنمایی کنم. لطفاً پرسش را در یکی از این موضوع‌ها محدود کنید."
+        source = "help"
+    return JsonResponse({"answer": answer, "source": source, "personal_data_used": False, "generative_ai": False})
+
+
 @require_GET
 def doctors(request):
     rows = Doctor.objects.filter(is_active=True).order_by("id")
