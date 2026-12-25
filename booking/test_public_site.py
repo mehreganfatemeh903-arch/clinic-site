@@ -107,6 +107,49 @@ class PublicExperienceTests(TestCase):
                 self.assertContains(response, 'class="notice"')
                 self.assertContains(response, 'name="robots" content="noindex,follow"')
 
+
+    def test_public_information_pages_use_branded_accessible_layout(self):
+        for path in ("/about/", "/services/", "/contact/", "/privacy/", "/terms/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'class="info-hero"')
+                self.assertContains(response, 'class="site-footer"')
+                self.assertContains(response, 'class="info-breadcrumb"')
+                self.assertContains(response, 'class="skip-link"')
+                self.assertContains(response, 'name="robots" content="noindex,follow"')
+
+    def test_services_page_uses_only_active_registered_doctors(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from booking.models import Doctor
+
+        active = Doctor.objects.create(name="پزشک فعال خدمات", specialty="قلب و عروق")
+        inactive = Doctor.objects.create(name="پزشک غیرفعال", specialty="تخصص آزمایشی", is_active=False)
+        response = self.client.get("/services/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, active.name)
+        self.assertContains(response, active.specialty)
+        self.assertContains(response, f'href="/doctors/{active.pk}/"')
+        self.assertNotContains(response, inactive.name)
+        self.assertNotContains(response, inactive.specialty)
+
+    def test_contact_page_does_not_invent_unconfigured_contact_details(self):
+        import os
+        from unittest.mock import patch
+
+        values = {
+            "CLINIC_PHONE": "",
+            "CLINIC_EMAIL": "",
+            "CLINIC_ADDRESS": "",
+            "CLINIC_WORKING_HOURS": "",
+        }
+        with patch.dict(os.environ, values):
+            response = self.client.get("/contact/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "اطلاعات تماس هنوز ثبت نشده است.")
+        self.assertNotContains(response, "0912")
+
     def test_staff_and_patient_workspaces_are_noindex_and_keyboard_skippable(self):
         from django.contrib.auth import get_user_model
         from django.contrib.auth.models import Group
