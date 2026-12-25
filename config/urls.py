@@ -27,6 +27,7 @@ urlpatterns = [
     path("api/slots/", views.slots, name="slots"),
     path("api/book/", views.book_view, name="book"),
     path("reports/appointments.csv", views.appointment_report_csv, name="appointment_report_csv"),
+    path("reports/analytics/", views.analytics_dashboard, name="analytics_dashboard"),
     path("appointment/manage/<uuid:token>/", views.appointment_manage, name="appointment_manage"),
     path("appointment/manage/<uuid:token>/action/", views.appointment_manage_action, name="appointment_manage_action"),
     path("payment/mock/<uuid:reference>/", views.payment_mock, name="payment_mock"),
