@@ -120,6 +120,27 @@ class ClinicProductWorkflowTests(TestCase):
         RefundRecord.objects.create(payment=payment, amount=100000, reason="درخواست بیمار")
         self.assertEqual(payment.refund_records.count(), 1)
 
+    def test_notification_worker_recovers_stale_claim_and_retries(self):
+        item = NotificationOutbox.objects.create(
+            channel="sms", recipient="09120000000", body="test",
+            status="processing", processing_at=timezone.now() - timedelta(minutes=11),
+        )
+        call_command("process_notifications", limit=10, verbosity=0)
+        item.refresh_from_db()
+        self.assertEqual(item.status, "pending")
+        self.assertEqual(item.attempts, 1)
+        self.assertIsNone(item.processing_at)
+
+    def test_notification_worker_marks_final_attempt_failed_not_sent(self):
+        item = NotificationOutbox.objects.create(
+            channel="sms", recipient="09120000000", body="test", max_attempts=1,
+        )
+        call_command("process_notifications", limit=10, verbosity=0)
+        item.refresh_from_db()
+        self.assertEqual(item.status, "failed")
+        self.assertEqual(item.attempts, 1)
+        self.assertIsNone(item.sent_at)
+
     def test_sms_is_never_marked_sent_without_provider(self):
         item = NotificationOutbox.objects.create(channel="sms", recipient="09120000000", body="test")
         call_command("process_notifications", limit=10, verbosity=0)

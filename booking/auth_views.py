@@ -1,9 +1,6 @@
 from django.contrib.auth.views import LoginView
 from django.urls import reverse
 
-from .product_models import PatientProfile
-
-
 class ClinicLoginView(LoginView):
     template_name = "registration/login.html"
     redirect_authenticated_user = True
@@ -17,6 +14,7 @@ class ClinicLoginView(LoginView):
             name__in=["Clinic Reception", "Clinic Doctor"]
         ).exists():
             return reverse("staff_dashboard")
+        from .product_models import PatientProfile
         if PatientProfile.objects.filter(user=user).exists():
             return reverse("patient_portal")
         return reverse("home")
