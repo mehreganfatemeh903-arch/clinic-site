@@ -1,5 +1,5 @@
 from unittest.mock import patch
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .launch_models import LaunchInvoice, LaunchPayment
@@ -53,7 +53,7 @@ class LaunchInvoiceTests(TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(self.invoice.payments.count(), 1)
 
-    @patch.dict("os.environ", {"ZARINPAL_MERCHANT_ID": ""})
+    @override_settings(ZARINPAL_MERCHANT_ID="")
     def test_missing_gateway_credentials_fail_closed_without_marking_invoice_paid(self):
         response = self.client.post(reverse("launch_invoice_pay", args=[self.invoice.public_token]))
         self.assertEqual(response.status_code, 503)
