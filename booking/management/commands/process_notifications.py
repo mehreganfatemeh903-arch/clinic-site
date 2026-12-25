@@ -27,8 +27,8 @@ class Command(BaseCommand):
                 item.save(update_fields=["attempts"])
             try:
                 if item.channel == "email":
-                    if not settings.EMAIL_HOST and not settings.DEBUG:
-                        raise RuntimeError("SMTP is not configured.")
+                    if settings.EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend" or not settings.EMAIL_HOST:
+                        raise RuntimeError("SMTP واقعی پیکربندی نشده است؛ ارسال ایمیل به‌عنوان موفق ثبت نشد.")
                     send_mail(item.subject, item.body, settings.DEFAULT_FROM_EMAIL, [item.recipient], fail_silently=False)
                 else:
                     raise RuntimeError("درگاه پیامک تنظیم نشده است؛ پیامک ارسال نشد.")
