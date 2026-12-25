@@ -162,6 +162,10 @@ class ClinicVisitAdmin(SuperuserOnlyAdmin):
     list_display = ("appointment", "status", "checked_in_at", "queue_number", "referred_to")
     list_filter = ("status", "checked_in_at")
     search_fields = ("appointment__patient_name", "appointment__phone")
+    readonly_fields = ("appointment", "status", "checked_in_at", "queue_number", "referred_to", "reception_note", "updated_at")
+    def has_add_permission(self, request): return False
+    def has_change_permission(self, request, obj=None): return False
+    def has_delete_permission(self, request, obj=None): return False
 
 
 @admin.register(VisitNote)
@@ -169,12 +173,10 @@ class VisitNoteAdmin(SuperuserOnlyAdmin):
     list_display = ("appointment", "doctor", "author", "is_final", "created_at")
     list_filter = ("doctor", "is_final", "created_at")
     search_fields = ("appointment__patient_name", "appointment__phone", "diagnosis", "note")
-    readonly_fields = ("author", "created_at", "updated_at")
-
-    def save_model(self, request, obj, form, change):
-        if not change and not obj.author_id:
-            obj.author = request.user
-        super().save_model(request, obj, form, change)
+    readonly_fields = ("appointment", "doctor", "author", "diagnosis", "note", "prescription", "is_final", "created_at", "updated_at")
+    def has_add_permission(self, request): return False
+    def has_change_permission(self, request, obj=None): return False
+    def has_delete_permission(self, request, obj=None): return False
 
 
 @admin.register(PatientInvoice)
@@ -182,7 +184,10 @@ class PatientInvoiceAdmin(SuperuserOnlyAdmin):
     list_display = ("number", "appointment", "subtotal", "discount", "total", "status", "created_at")
     list_filter = ("status", "created_at")
     search_fields = ("number", "appointment__patient_name", "appointment__phone")
-    readonly_fields = ("number", "total", "created_at", "issued_at")
+    readonly_fields = ("number", "appointment", "subtotal", "discount", "total", "status", "description", "created_by", "created_at", "issued_at")
+    def has_add_permission(self, request): return False
+    def has_change_permission(self, request, obj=None): return False
+    def has_delete_permission(self, request, obj=None): return False
 
 
 @admin.register(RefundRecord)
@@ -190,7 +195,10 @@ class RefundRecordAdmin(SuperuserOnlyAdmin):
     list_display = ("payment", "amount", "status", "reason", "created_at", "processed_by")
     list_filter = ("status", "created_at")
     search_fields = ("payment__appointment__patient_name", "payment__appointment__phone", "reason")
-    readonly_fields = ("payment", "amount", "reason", "created_at", "processed_at", "processed_by")
+    readonly_fields = ("payment", "amount", "reason", "status", "processed_by", "processor_note", "created_at", "processed_at")
+    def has_add_permission(self, request): return False
+    def has_change_permission(self, request, obj=None): return False
+    def has_delete_permission(self, request, obj=None): return False
 
 
 @admin.register(NotificationOutbox)
