@@ -90,14 +90,19 @@ class TestPaymentFlow(TestCase):
         url = f"/payment/mock/{payment.reference}/result/"
 
         first = self.client.post(url, {"action": "success"})
-        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(first["Location"], f"/payment/mock/{payment.reference}/")
+        result_page = self.client.get(first["Location"])
+        self.assertEqual(result_page.status_code, 200)
+        self.assertContains(result_page, "پرداخت آزمایشی موفق بود")
         payment.refresh_from_db()
         self.assertEqual(payment.status, "paid")
         self.assertIsNotNone(payment.paid_at)
         self.assertTrue(NotificationOutbox.objects.filter(recipient=appointment.phone, body__contains="پرداخت").exists())
 
         second = self.client.post(url, {"action": "fail"})
-        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.status_code, 303)
+        self.assertEqual(second["Location"], f"/payment/mock/{payment.reference}/")
         payment.refresh_from_db()
         appointment.refresh_from_db()
         self.assertEqual(payment.status, "paid")
@@ -109,7 +114,11 @@ class TestPaymentFlow(TestCase):
             f"/payment/mock/{payment.reference}/result/",
             {"action": "fail"},
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response["Location"], f"/payment/mock/{payment.reference}/")
+        result_page = self.client.get(response["Location"])
+        self.assertEqual(result_page.status_code, 200)
+        self.assertContains(result_page, "پرداخت ناموفق بود")
         payment.refresh_from_db()
         appointment.refresh_from_db()
         self.assertEqual(payment.status, "failed")
