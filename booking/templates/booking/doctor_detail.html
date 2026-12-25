@@ -1,0 +1,63 @@
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="{{ doctor.name }}، {{ doctor.specialty }} — معرفی پزشک و مشاهده ظرفیت‌های ثبت‌شده در {{ brand.name }}.">
+  <meta name="robots" content="index,follow">
+  <meta property="og:type" content="profile">
+  <meta property="og:title" content="{{ doctor.name }} | {{ brand.name }}">
+  <meta property="og:description" content="{{ doctor.specialty }} — مشاهده ظرفیت و دریافت نوبت">
+  <title>{{ doctor.name }} | {{ brand.name }}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'booking/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'booking/app.css' %}?v=20261225-doctorprofile1">
+</head>
+<body class="public-site">
+  <a class="skip-link" href="#main-content">پرش به محتوای اصلی</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="{{ brand.name }}، صفحه اصلی">
+        <span class="brand-mark" aria-hidden="true">+</span>
+        <span class="brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
+      </a>
+      <nav class="primary-nav" aria-label="مسیر صفحه">
+        <a href="/">خانه</a><a href="/#doctors">پزشکان</a><a href="/#services">خدمات</a><a href="/contact/">تماس</a>
+      </nav>
+      <a class="button button-primary header-cta" href="/?doctor={{ doctor.pk }}#book">دریافت نوبت</a>
+    </div>
+  </header>
+  <main id="main-content" class="container doctor-profile-page">
+    <nav aria-label="مسیر راهنما" class="eyebrow"><a href="/">آرامان</a> / <a href="/#doctors">پزشکان</a> / {{ doctor.name }}</nav>
+    <section class="doctor-profile-hero" aria-labelledby="doctor-name">
+      <div class="doctor-profile-avatar" aria-hidden="true">{{ doctor.name|slice:":1" }}</div>
+      <div>
+        <span class="eyebrow eyebrow-light">DOCTOR PROFILE / معرفی پزشک</span>
+        <h1 id="doctor-name">{{ doctor.name }}</h1>
+        <p>{{ doctor.specialty }}</p>
+      </div>
+    </section>
+    <div class="doctor-profile-content">
+      <section class="doctor-profile-panel">
+        <h2>ظرفیت‌های ثبت‌شده</h2>
+        {% if available_slots %}
+          <ul class="doctor-slot-list">
+            {% for slot in available_slots %}
+              <li><strong>{{ slot.start|date:"l، j F Y" }}</strong><span>{{ slot.start|date:"H:i" }}</span></li>
+            {% endfor %}
+          </ul>
+          <p class="doctor-profile-note">این زمان‌ها بر اساس ظرفیت ثبت‌شده در لحظه نمایش هستند و هنگام ثبت نهایی دوباره بررسی می‌شوند.</p>
+        {% else %}
+          <p>در حال حاضر ظرفیت قابل نمایش در بازه ۱۴ روز آینده ثبت نشده است. برای بررسی زمان‌های بعدی با پذیرش هماهنگ کنید.</p>
+        {% endif %}
+      </section>
+      <aside class="doctor-profile-panel">
+        <h2>دریافت نوبت</h2>
+        <p>برای انتخاب نوع ویزیت و مشاهده زمان‌های قابل رزرو، ادامه مسیر را در سامانه نوبت‌دهی انجام دهید.</p>
+        <a class="button button-primary" href="/?doctor={{ doctor.pk }}#book">رزرو با این پزشک <span aria-hidden="true">↙</span></a>
+        <p class="doctor-profile-note">مدارک، سوابق، تعرفه و شرح تخصص تکمیلی فقط پس از تأیید و ثبت رسمی مرکز منتشر می‌شوند.</p>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
