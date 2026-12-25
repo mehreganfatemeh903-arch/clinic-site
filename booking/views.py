@@ -94,20 +94,18 @@ def smart_guide(request):
             doctor__is_active=True, start__gt=now, start__lt=now + timedelta(days=14)
         ).exclude(appointments__cancelled=False).order_by("start")[:500]
         first = None
-        available_count = 0
         for candidate in candidates:
             try:
                 validate_public_slot(candidate, now=now)
             except ValidationError:
                 continue
-            available_count += 1
-            if first is None:
-                first = candidate
+            first = candidate
+            break
         if first is None:
             answer = "در حال حاضر ظرفیت قابل رزروِ تأییدشده‌ای در بازه ۱۴ روز آینده پیدا نشد. بعداً دوباره بررسی کنید یا با پذیرش هماهنگ شوید."
         else:
             local = timezone.localtime(first.start)
-            answer = f"در بازه ۱۴ روز آینده دست‌کم {available_count} ظرفیت قابل رزرو در فهرست بررسی‌شده وجود دارد. نزدیک‌ترین زمان ثبت‌شده برای {first.doctor.name} ({first.doctor.specialty})، {local:%Y-%m-%d ساعت %H:%M} است. ظرفیت هنگام ثبت نهایی دوباره بررسی می‌شود."
+            answer = f"نزدیک‌ترین ظرفیت قابل رزرو در بازه ۱۴ روز آینده برای {first.doctor.name} ({first.doctor.specialty})، {local:%Y-%m-%d ساعت %H:%M} است. ظرفیت هنگام ثبت نهایی دوباره بررسی می‌شود."
         source = "live_availability"
     elif any(term in question for term in ("پرداخت", "پول", "درگاه", "هزینه", "بیعانه")):
         if settings.PAYMENT_TEST_MODE:

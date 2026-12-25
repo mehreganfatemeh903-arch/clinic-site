@@ -41,8 +41,10 @@ def clinic_branding(request):
     subtitle = os.environ.get("CLINIC_BRAND_SUBTITLE", "مرکز خدمات سلامت").strip()[:80] or "مرکز خدمات سلامت"
     phone = os.environ.get("CLINIC_PHONE", "").strip()[:40]
     phone_uri = re.sub(r"[^0-9+]", "", phone)
+    if phone and not re.fullmatch(r"\+?[0-9]{7,16}", phone_uri):
+        phone, phone_uri = "", ""
     email = os.environ.get("CLINIC_EMAIL", "").strip()[:254]
-    if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email):
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         email = ""
     clinic = {
         "phone": phone, "phone_uri": phone_uri,
