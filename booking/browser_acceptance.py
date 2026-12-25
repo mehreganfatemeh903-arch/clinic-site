@@ -104,12 +104,28 @@ def run_browser_acceptance(doctor_id, weekday):
             response = page.goto(BASE_URL + "/", wait_until="domcontentloaded", timeout=30000)
             print("Browser step: homepage response received.", flush=True)
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
-            print("Browser step: waiting for the smart guide field.", flush=True)
-            try:
-                page.wait_for_selector("#smart-guide-question", state="visible", timeout=8000)
-            except Exception as exc:
-                print(f"Smart guide field did not become visible: {type(exc).__name__}: {exc}", flush=True)
-                raise
+            print("Browser step: inspecting rendered smart guide DOM.", flush=True)
+            page.wait_for_load_state("load", timeout=10000)
+            guide_state = page.evaluate("""() => {
+                const field = document.querySelector("#smart-guide-question");
+                const form = document.querySelector("#smart-guide-form");
+                const describe = (node) => {
+                    if (!node) return null;
+                    const style = getComputedStyle(node);
+                    const rect = node.getBoundingClientRect();
+                    return {tag: node.tagName, id: node.id, className: node.className,
+                        display: style.display, visibility: style.visibility, opacity: style.opacity,
+                        width: Math.round(rect.width), height: Math.round(rect.height)};
+                };
+                return {url: location.href, title: document.title, readyState: document.readyState,
+                    field: describe(field), form: describe(form),
+                    section: describe(document.querySelector("#smart-guide")),
+                    bodyText: (document.body.innerText || "").slice(0, 900)};
+            }""")
+            print(f"Rendered smart guide state: {guide_state}", flush=True)
+            require(guide_state["field"] is not None, "Smart guide field is absent from rendered homepage DOM.")
+            require(guide_state["field"]["width"] > 0 and guide_state["field"]["height"] > 0,
+                    f"Smart guide field has no visible layout box: {guide_state}")
             print("Browser step: smart guide field is visible.", flush=True)
             page.locator("#smart-guide-question").fill("چطور نوبت رزرو کنم؟", timeout=8000)
             print("Browser step: smart guide question entered.", flush=True)
