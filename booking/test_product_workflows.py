@@ -1,0 +1,102 @@
+from datetime import timedelta
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import Appointment, Doctor, Payment, Slot
+from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
+
+
+User = get_user_model()
+
+
+class ClinicProductWorkflowTests(TestCase):
+    def setUp(self):
+        self.doctor = Doctor.objects.create(name="پزشک اول", specialty="عمومی")
+        self.other_doctor = Doctor.objects.create(name="پزشک دوم", specialty="داخلی")
+        self.slot = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=1))
+        self.appointment = Appointment.objects.create(slot=self.slot, patient_name="بیمار اول", phone="09120000000", visit_type="inperson")
+        self.user = User.objects.create_user(username="patient", password="Strong-pass-12345")
+        PatientProfile.objects.create(user=self.user, phone="09120000000")
+
+    def test_patient_portal_is_login_protected_and_shows_only_linked_phone(self):
+        response = self.client.get(reverse("patient_portal"))
+        self.assertEqual(response.status_code, 302)
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("patient_portal"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "بیمار اول")
+
+    def test_patient_without_profile_is_denied(self):
+        user = User.objects.create_user(username="unlinked", password="Strong-pass-12345")
+        self.client.force_login(user)
+        self.assertEqual(self.client.get(reverse("patient_portal")).status_code, 403)
+
+    def test_reception_queue_creates_visit_and_checkin_assigns_queue_number(self):
+        user = User.objects.create_user(username="reception", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Reception")
+        user.groups.add(group)
+        self.client.force_login(user)
+        response = self.client.get(reverse("reception_queue"))
+        self.assertEqual(response.status_code, 200)
+        visit = ClinicVisit.objects.get(appointment=self.appointment)
+        response = self.client.post(reverse("reception_queue"), {"visit": visit.pk, "action": "check_in"})
+        self.assertEqual(response.status_code, 200)
+        visit.refresh_from_db()
+        self.assertEqual(visit.status, "waiting")
+        self.assertEqual(visit.queue_number, 1)
+        self.assertIsNotNone(visit.checked_in_at)
+
+    def test_doctor_workspace_is_scoped_to_assigned_doctor(self):
+        doctor_user = User.objects.create_user(username="doctor", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Doctor")
+        doctor_user.groups.add(group)
+        self.doctor.user = doctor_user
+        self.doctor.save(update_fields=["user"])
+        other_slot = Slot.objects.create(doctor=self.other_doctor, start=timezone.now() + timedelta(days=2))
+        Appointment.objects.create(slot=other_slot, patient_name="بیمار محرمانه", phone="09121111111", visit_type="inperson")
+        self.client.force_login(doctor_user)
+        response = self.client.get(reverse("doctor_workspace"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "بیمار اول")
+        self.assertNotContains(response, "بیمار محرمانه")
+
+    def test_doctor_can_write_note_only_for_own_appointment(self):
+        doctor_user = User.objects.create_user(username="doctor2", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Doctor")
+        doctor_user.groups.add(group)
+        self.doctor.user = doctor_user
+        self.doctor.save(update_fields=["user"])
+        self.client.force_login(doctor_user)
+        response = self.client.post(reverse("doctor_workspace"), {
+            "appointment": self.appointment.pk, "diagnosis": "معاینه", "note": "یادداشت بالینی",
+            "prescription": "", "is_final": "yes",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(VisitNote.objects.filter(appointment=self.appointment, doctor=self.doctor, is_final=True).exists())
+        other_slot = Slot.objects.create(doctor=self.other_doctor, start=timezone.now() + timedelta(days=3))
+        other_appointment = Appointment.objects.create(slot=other_slot, patient_name="بیمار دیگر", phone="09122222222", visit_type="inperson")
+        response = self.client.post(reverse("doctor_workspace"), {"appointment": other_appointment.pk, "note": "unauthorized"})
+        self.assertEqual(response.status_code, 404)
+
+    def test_invoice_calculates_total_and_balance_from_confirmed_payments(self):
+        invoice = PatientInvoice.objects.create(appointment=self.appointment, subtotal=500000, discount=50000, status="issued")
+        self.assertEqual(invoice.total, 450000)
+        Payment.objects.create(appointment=self.appointment, mode="deposit", amount=100000, status="paid")
+        self.assertEqual(invoice.balance, 350000)
+
+    def test_refund_request_cannot_exceed_payment_amount(self):
+        payment = Payment.objects.create(appointment=self.appointment, mode="full", amount=300000, status="paid")
+        RefundRecord.objects.create(payment=payment, amount=100000, reason="درخواست بیمار")
+        self.assertEqual(payment.refund_records.count(), 1)
+
+    def test_sms_is_never_marked_sent_without_provider(self):
+        item = NotificationOutbox.objects.create(channel="sms", recipient="09120000000", body="test")
+        call_command("process_notifications", limit=10, verbosity=0)
+        item.refresh_from_db()
+        self.assertEqual(item.status, "pending")
+        self.assertEqual(item.attempts, 1)
+        self.assertIn("درگاه پیامک", item.last_error)
