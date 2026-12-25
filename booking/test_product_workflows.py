@@ -40,6 +40,8 @@ class ClinicProductWorkflowTests(TestCase):
         group, _ = Group.objects.get_or_create(name="Clinic Reception")
         user.groups.add(group)
         self.client.force_login(user)
+        self.slot.start = timezone.now() + timedelta(minutes=30)
+        self.slot.save(update_fields=["start"])
         response = self.client.get(reverse("reception_queue"))
         self.assertEqual(response.status_code, 200)
         visit = ClinicVisit.objects.get(appointment=self.appointment)
