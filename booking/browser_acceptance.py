@@ -162,6 +162,34 @@ def run_browser_acceptance(doctor_id, weekday):
             print("Browser step: waiting for doctor cards.", flush=True)
             page.locator("#doctor-showcase .doctor-card").first.wait_for(timeout=12000)
             print("Browser step: doctor cards rendered.", flush=True)
+            # Doctor cards are primary content, not scroll-triggered decoration.
+            initial_card_state = page.locator("#doctor-showcase .doctor-card").first.evaluate(
+                "(node) => ({opacity: getComputedStyle(node).opacity, visibility: getComputedStyle(node).visibility, display: getComputedStyle(node).display})"
+            )
+            require(initial_card_state["opacity"] == "1" and initial_card_state["visibility"] == "visible"
+                    and initial_card_state["display"] != "none",
+                    f"Doctor card is hidden before interaction: {initial_card_state}")
+            doctor_api_data = page.request.get(BASE_URL + "/api/doctors/").json()
+            expected_doctor_count = len(doctor_api_data.get("doctors", []))
+            require(expected_doctor_count > 0, "Browser acceptance fixture returned no active doctors.")
+            page.locator("#spec button").nth(1).click()
+            selected_specialty = page.locator("#spec button").nth(1).inner_text()
+            page.wait_for_function(
+                """(specialty) => {
+                    const cards = [...document.querySelectorAll("#doctor-showcase .doctor-card .doctor-meta p")];
+                    return cards.length > 0 && cards.every(node => node.textContent.trim() === specialty);
+                }""",
+                arg=selected_specialty,
+                timeout=5000,
+            )
+            filtered_count = page.locator("#doctor-showcase .doctor-card").count()
+            require(filtered_count > 0, "Selecting a specialty did not render matching doctor cards.")
+            page.locator("#spec button").first.click()
+            page.wait_for_function(
+                "(count) => document.querySelectorAll('#doctor-showcase .doctor-card').length === count",
+                arg=expected_doctor_count,
+                timeout=5000,
+            )
             page.wait_for_function(
                 "() => document.querySelector('#theme-toggle')?.getAttribute('aria-label') === 'فعال‌سازی حالت تاریک'",
                 timeout=15000,
