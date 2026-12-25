@@ -153,6 +153,16 @@ def run_browser_acceptance(doctor_id, weekday):
                 page.goto(BASE_URL + public_path, wait_until="domcontentloaded")
                 require(page.locator(".info-hero").is_visible(), f"Branded information hero is missing: {public_path}")
                 assert_no_horizontal_overflow(page, [320, 360, 390, 768])
+                if public_path == "/contact/":
+                    require(page.locator("#id_full_name").is_visible(), "Contact inquiry name field is missing.")
+                    page.locator("#id_full_name").fill("آزمون مرورگر آرامان")
+                    page.locator("#id_phone").fill("09125551234")
+                    page.locator("#id_message").fill("آزمون ثبت پیام و نمایش تأیید در فرم تماس.")
+                    page.locator("#id_consent").check()
+                    page.locator(".contact-submit").click()
+                    require(page.get_by_role("status").filter(has_text="پیام شما ثبت شد").is_visible(),
+                            "Contact inquiry did not show its successful submission state.")
+                    print("Browser step: contact inquiry submitted and confirmation rendered.", flush=True)
             page.goto(BASE_URL + "/", wait_until="domcontentloaded")
             print("Browser step: verifying homepage doctor API response.", flush=True)
             require(doctor_api_statuses and doctor_api_statuses[-1] == 200,
