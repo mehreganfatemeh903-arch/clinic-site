@@ -104,8 +104,9 @@ def run_browser_acceptance(doctor_id, weekday):
             response = page.goto(BASE_URL + "/", wait_until="domcontentloaded", timeout=30000)
             print("Browser step: homepage response received.", flush=True)
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
-            print("Browser step: inspecting rendered smart guide DOM.", flush=True)
-            page.wait_for_load_state("load", timeout=10000)
+            print("Browser step: inspecting rendered smart guide DOM after DOMContentLoaded.", flush=True)
+            # External resources can delay the window load event indefinitely in CI.
+            # The homepage DOM is already available because goto() waits for DOMContentLoaded.
             guide_state = page.evaluate("""() => {
                 const field = document.querySelector("#smart-guide-question");
                 const form = document.querySelector("#smart-guide-form");
