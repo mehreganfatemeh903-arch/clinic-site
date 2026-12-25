@@ -1,6 +1,6 @@
 from datetime import timedelta
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
@@ -8,7 +8,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .models import Appointment, AuditEvent, Doctor, Payment
+from .models import Appointment, Doctor, Payment
 from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord
 
 
@@ -48,13 +48,7 @@ def reception_queue(request):
     message = ""
     if request.method == "POST":
         action = request.POST.get("action")
-        visit = get_object_or_404(
-            ClinicVisit.objects.select_related("appointment").filter(
-                appointment__slot__start__date=today,
-                appointment__cancelled=False,
-            ),
-            pk=request.POST.get("visit"),
-        )
+        visit = get_object_or_404(ClinicVisit.objects.select_related("appointment").filter(appointment__slot__start__date=today, appointment__cancelled=False), pk=request.POST.get("visit"))
         if action == "check_in":
             try:
                 with transaction.atomic():
@@ -63,13 +57,23 @@ def reception_queue(request):
                 message = "حضور بیمار ثبت شد و در صف انتظار قرار گرفت."
             except ValueError as exc:
                 message = str(exc)
+        elif action == "refer":
+            doctor = get_object_or_404(Doctor, pk=request.POST.get("doctor"), is_active=True)
+            if visit.status not in {"waiting", "in_progress"}:
+                message = "ابتدا حضور بیمار را ثبت کنید؛ سپس ارجاع انجام می‌شود."
+            else:
+                visit.referred_to = doctor
+                visit.reception_note = request.POST.get("reception_note", "").strip()[:500]
+                visit.status = "waiting"
+                visit.save(update_fields=["referred_to", "reception_note", "status", "updated_at"])
+                message = f"بیمار با موفقیت به {doctor.name} ارجاع شد."
         elif action == "cancel":
             visit.status = "cancelled"
             visit.save(update_fields=["status", "updated_at"])
             message = "وضعیت مراجعه لغو شد."
         else:
             message = "درخواست نامعتبر است."
-    return render(request, "booking/reception_queue.html", {"visits": visits, "message": message, "today": today})
+    return render(request, "booking/reception_queue.html", {"visits": visits, "message": message, "today": today, "doctors": Doctor.objects.filter(is_active=True).order_by("name")})
 
 
 @login_required
@@ -86,23 +90,31 @@ def doctor_workspace(request):
         doctor = get_object_or_404(Doctor, pk=doctor_id, is_active=True) if doctor_id else Doctor.objects.filter(is_active=True).first()
     if not doctor:
         return render(request, "booking/doctor_workspace.html", {"doctor": None, "appointments": [], "message": "پزشک فعالی برای نمایش وجود ندارد."})
-    appointments = Appointment.objects.filter(slot__doctor=doctor, cancelled=False).select_related("slot").prefetch_related("clinical_notes", "clinic_visit").order_by("-slot__start")[:100]
+    appointments = Appointment.objects.filter(cancelled=False).filter(
+        models_q_for_doctor(doctor)
+    ).select_related("slot", "clinic_visit").prefetch_related("clinical_notes").order_by("-slot__start")[:100]
     message = ""
     if request.method == "POST":
-        appointment = get_object_or_404(Appointment, pk=request.POST.get("appointment"), slot__doctor=doctor, cancelled=False)
+        appointment = get_object_or_404(Appointment, pk=request.POST.get("appointment"), cancelled=False)
+        visit = ClinicVisit.objects.filter(appointment=appointment, referred_to=doctor).first()
+        if appointment.slot.doctor_id != doctor.pk and not visit:
+            raise PermissionDenied("این پرونده به پزشک دیگری اختصاص دارد.")
         note = request.POST.get("note", "").strip()
         if not note:
             message = "یادداشت ویزیت نمی‌تواند خالی باشد."
         else:
-            VisitNote.objects.create(
-                appointment=appointment, doctor=doctor, author=request.user,
-                diagnosis=request.POST.get("diagnosis", "").strip()[:500],
-                note=note, prescription=request.POST.get("prescription", "").strip(),
-                is_final=request.POST.get("is_final") == "yes",
-            )
+            VisitNote.objects.create(appointment=appointment, doctor=doctor, author=request.user,
+                diagnosis=request.POST.get("diagnosis", "").strip()[:500], note=note,
+                prescription=request.POST.get("prescription", "").strip(),
+                is_final=request.POST.get("is_final") == "yes")
             ClinicVisit.objects.filter(appointment=appointment).update(status="completed" if request.POST.get("is_final") == "yes" else "in_progress")
             message = "یادداشت در پرونده ثبت شد."
     return render(request, "booking/doctor_workspace.html", {"doctor": doctor, "appointments": appointments, "message": message})
+
+
+def models_q_for_doctor(doctor):
+    from django.db.models import Q
+    return Q(slot__doctor=doctor) | Q(clinic_visit__referred_to=doctor)
 
 
 @login_required
@@ -129,7 +141,7 @@ def create_patient_invoice(request):
             raise ValueError
     except (ValueError, TypeError):
         return HttpResponseForbidden("مبلغ فاکتور معتبر نیست.")
-    invoice = PatientInvoice.objects.create(appointment=appointment, subtotal=subtotal, discount=discount, status="issued", issued_at=timezone.now(), created_by=request.user, description=request.POST.get("description", "").strip()[:500])
+    PatientInvoice.objects.create(appointment=appointment, subtotal=subtotal, discount=discount, status="issued", issued_at=timezone.now(), created_by=request.user, description=request.POST.get("description", "").strip()[:500])
     return redirect("finance_dashboard")
 
 
@@ -139,16 +151,46 @@ def create_patient_invoice(request):
 def request_refund(request, payment_id):
     if _role(request.user) != "admin":
         raise PermissionDenied
-    payment = get_object_or_404(Payment, pk=payment_id, status="paid")
     reason = request.POST.get("reason", "").strip()
     try:
         amount = int(request.POST.get("amount", "0"))
     except (TypeError, ValueError):
         amount = 0
-    already = sum(payment.refund_records.filter(status__in=["requested", "approved", "refunded"]).values_list("amount", flat=True))
-    if not reason or amount < 1 or already + amount > payment.amount:
-        return HttpResponseForbidden("مبلغ یا دلیل استرداد معتبر نیست.")
-    RefundRecord.objects.create(payment=payment, amount=amount, reason=reason)
+    with transaction.atomic():
+        payment = get_object_or_404(Payment.objects.select_for_update(), pk=payment_id, status="paid")
+        already = sum(payment.refund_records.filter(status__in=["requested", "approved", "refunded"]).values_list("amount", flat=True))
+        if not reason or amount < 1 or already + amount > payment.amount:
+            return HttpResponseForbidden("مبلغ یا دلیل استرداد معتبر نیست.")
+        RefundRecord.objects.create(payment=payment, amount=amount, reason=reason)
+    return redirect("finance_dashboard")
+
+
+@login_required
+@never_cache
+@require_POST
+def process_refund(request, refund_id):
+    if _role(request.user) != "admin":
+        raise PermissionDenied
+    action = request.POST.get("action")
+    note = request.POST.get("processor_note", "").strip()[:500]
+    with transaction.atomic():
+        refund = get_object_or_404(RefundRecord.objects.select_for_update().select_related("payment"), pk=refund_id)
+        if refund.status != "requested" and action in {"approve", "reject"}:
+            return HttpResponseForbidden("این درخواست قبلاً تعیین تکلیف شده است.")
+        if action == "approve":
+            refund.status = "approved"
+        elif action == "reject":
+            refund.status = "rejected"
+        elif action == "mark_refunded":
+            if refund.status != "approved" or request.POST.get("external_confirmed") != "yes":
+                return HttpResponseForbidden("ثبت استرداد فقط پس از انجام واقعی بازپرداخت و تأیید آن مجاز است.")
+            refund.status = "refunded"
+        else:
+            return HttpResponseForbidden("عملیات نامعتبر است.")
+        refund.processed_by = request.user
+        refund.processor_note = note
+        refund.processed_at = timezone.now()
+        refund.save(update_fields=["status", "processed_by", "processor_note", "processed_at"])
     return redirect("finance_dashboard")
 
 
