@@ -87,13 +87,19 @@ def run_browser_acceptance(doctor_id, weekday):
         browser = playwright.chromium.launch(headless=True)
         try:
             page = browser.new_page(viewport={"width": 390, "height": 844})
-            page.set_default_timeout(15000)
-            page.set_default_navigation_timeout(30000)
+            page.set_default_timeout(10000)
+            page.set_default_navigation_timeout(15000)
             print("Browser step: page created; timeouts configured.", flush=True)
             page.on("pageerror", lambda error: print(f"Browser page error: {error}", flush=True))
             page.on("console", lambda message: print(f"Browser console {message.type}: {message.text}", flush=True) if message.type == "error" else None)
             page.on("requestfailed", lambda request: print(f"Browser request failed: {request.url} — {request.failure}", flush=True))
-            page.on("response", lambda response: print(f"Browser response {response.status}: {response.url}", flush=True) if "app.js" in response.url or "/api/doctors/" in response.url or "/api/guide/" in response.url else None)
+            doctor_api_statuses = []
+            def track_relevant_response(response):
+                if "/api/doctors/" in response.url:
+                    doctor_api_statuses.append(response.status)
+                if "app.js" in response.url or "/api/doctors/" in response.url or "/api/guide/" in response.url:
+                    print(f"Browser response {response.status}: {response.url}", flush=True)
+            page.on("response", track_relevant_response)
             print("Browser step: opening homepage.", flush=True)
             response = page.goto(BASE_URL + "/", wait_until="domcontentloaded", timeout=30000)
             print("Browser step: homepage response received.", flush=True)
@@ -115,10 +121,10 @@ def run_browser_acceptance(doctor_id, weekday):
             for public_path in ("/about/", "/services/", "/contact/"):
                 info_response = page.request.get(BASE_URL + public_path, timeout=10000)
                 require(info_response.status == 200, f"Public information page failed: {public_path}")
-            print("Browser step: requesting doctors API.", flush=True)
-            doctors_response = page.request.get(BASE_URL + "/api/doctors/", timeout=10000)
-            print("Browser step: doctors API response received.", flush=True)
-            print(f"Doctors API HTTP {doctors_response.status}: {doctors_response.text()}", flush=True)
+            print("Browser step: verifying homepage doctor API response.", flush=True)
+            require(doctor_api_statuses and doctor_api_statuses[-1] == 200,
+                    f"Homepage doctors API did not return HTTP 200: {doctor_api_statuses}")
+            print(f"Homepage doctors API status: {doctor_api_statuses[-1]}", flush=True)
             print("Browser step: verifying booking JavaScript loaded by the homepage.", flush=True)
             scripts = page.locator("script[src]").evaluate_all("(nodes) => nodes.map(n => n.src)")
             booking_scripts = [src for src in scripts if "/static/booking/app.js" in src]
