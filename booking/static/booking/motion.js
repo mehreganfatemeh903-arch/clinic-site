@@ -50,7 +50,9 @@ const setup=cfg=>{
   const bar=$("#bar"),labels=["انتخاب پزشک","نوع ویزیت","روز و ساعت","مشخصات بیمار"];
   if(bar&&"MutationObserver"in window){
     const update=()=>{const current=Number(bar.getAttribute("aria-valuenow")||1)-1;$$("span",bar).forEach((n,i)=>{n.dataset.step=fa(i+1);n.dataset.label=labels[i];n.classList.toggle("current",i===current);n.setAttribute("aria-label","مرحله "+fa(i+1)+": "+labels[i])})};
-    new MutationObserver(update).observe(bar,{childList:true,attributes:true,subtree:true});update();
+    // Only the progress value drives this update. Observing child attributes
+    // here would observe our own aria-label writes and create an endless loop.
+    new MutationObserver(update).observe(bar,{attributes:true,attributeFilter:["aria-valuenow"]});update();
   }
 };
 fetch("/static/booking/design-content.json",{credentials:"same-origin"}).then(r=>{if(!r.ok)throw Error("config");return r.json()}).then(setup).catch(()=>{
