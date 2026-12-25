@@ -98,6 +98,13 @@ def run_browser_acceptance(doctor_id, weekday):
             response = page.goto(BASE_URL + "/", wait_until="domcontentloaded", timeout=30000)
             print("Browser step: homepage response received.", flush=True)
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
+            guide_count = page.locator("#smart-guide-question").count()
+            print(f"Smart guide question field count: {guide_count}; page title: {page.title()}")
+            if guide_count != 1:
+                html_snapshot = page.content()
+                print(f"Smart guide markup present in response: {'smart-guide-form' in html_snapshot}")
+                print(f"Homepage body excerpt: {page.locator('body').inner_text()[:1200]}")
+                raise RuntimeError("Smart guide form is missing from the rendered homepage.")
             page.locator("#smart-guide-question").fill("چطور نوبت رزرو کنم؟")
             page.locator("#smart-guide-form").evaluate("(form) => form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))")
             page.wait_for_function(
