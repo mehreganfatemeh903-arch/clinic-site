@@ -483,3 +483,25 @@ class ClinicProductWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(PatientInvoice.objects.filter(appointment=self.appointment).exists())
         self.assertFalse(AuditEvent.objects.filter(action="invoice_issued", appointment=self.appointment).exists())
+
+
+    def test_finance_invoice_selector_excludes_cancelled_and_already_invoiced_appointments(self):
+        admin = User.objects.create_superuser(username="invoice-selector-admin", email="invoice-selector@example.com", password="Strong-pass-12345")
+        invoiced = PatientInvoice.objects.create(
+            appointment=self.appointment, subtotal=100000, discount=0, status="issued",
+        )
+        cancelled_slot = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=5))
+        cancelled_appointment = Appointment.objects.create(
+            slot=cancelled_slot, patient_name="بیمار لغوشده", phone="09123334444", visit_type="inperson", cancelled=True,
+        )
+        free_slot = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=6))
+        free_appointment = Appointment.objects.create(
+            slot=free_slot, patient_name="بیمار آماده فاکتور", phone="09123335555", visit_type="inperson",
+        )
+        self.client.force_login(admin)
+        response = self.client.get(reverse("finance_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        invoiceable_ids = {item.pk for item in response.context["invoiceable_appointments"]}
+        self.assertEqual(invoiceable_ids, {free_appointment.pk})
+        self.assertNotIn(invoiced.appointment_id, invoiceable_ids)
+        self.assertNotIn(cancelled_appointment.pk, invoiceable_ids)
