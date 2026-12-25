@@ -47,6 +47,19 @@ python manage.py process_notifications --limit 100
 
 تا وقتی provider پیامک مشتری تنظیم نشده است، worker پیامک را به‌عنوان ارسال‌شده ثبت نمی‌کند. برای فعال‌سازی باید provider واقعی، کلید API و سیاست retry/هزینه آن توسط مشتری تأمین و در staging آزمایش شود.
 
+## اجرای Production با Gunicorn و فایل‌های ایستا
+
+بسته استقرار از Gunicorn برای اجرای WSGI و WhiteNoise برای ارائه فایل‌های static نسخه‌دار استفاده می‌کند. پس از تنظیم متغیرهای Production و پیش از بالا آوردن سرویس:
+
+```powershell
+python -m pip install -r requirements.txt
+python manage.py check --deploy
+python manage.py collectstatic --noinput
+gunicorn config.wsgi:application --bind 0.0.0.0:$env:PORT --workers 3 --timeout 60
+```
+
+در Linux/Container مقدار bind را معمولاً به شکل `0.0.0.0:${PORT:-8000}` تنظیم کنید. اجرای migration در Production باید پس از تهیه backup و بررسی روی staging، جداگانه و کنترل‌شده انجام شود؛ فرمان start نباید دیتابیس را خودکار reset یا migrate کند.
+
 ## امنیت و محیط واقعی
 
 محیط واقعی به HTTPS معتبر، `DJANGO_DEBUG=False`، کلید حداقل ۵۰ کاراکتری، دامنه‌های مجاز صریح (بدون `*`)، `CSRF_TRUSTED_ORIGINS` با نشانی HTTPS واقعی، PostgreSQL اجباری، Redis مشترک، SMTP واقعی با `EMAIL_TIMEOUT` محدود، HSTS، پشتیبان‌گیری و آزمون بازیابی نیاز دارد. درگاه زرین‌پال فاکتور راه‌اندازی نیز در Production فقط با `ZARINPAL_SANDBOX=False` مجاز است. حساب‌های کارکنان باید گذرواژه حداقل ۱۲ کاراکتری و غیررایج داشته باشند. تنظیمات production در نبود این وابستگی‌ها fail-closed هستند.

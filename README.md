@@ -64,7 +64,7 @@ python manage.py setup_clinic_roles
 
 ## Production
 
-Production فقط با پیکربندی کامل و secrets امن قابل راه‌اندازی است. تنظیمات در نبود PostgreSQL، Redis، کلید حداقل ۵۰ کاراکتری، میزبان صریح بدون wildcard، HTTPS/HSTS و SMTP پیکربندی‌شده fail-closed هستند. پیش از استفاده واقعی، HTTPS، دامنه، backup/restore، پایش خطا، کنترل دسترسی، سیاست نگهداری داده، آزمون بار و بررسی امنیت مستقل باید در محیط مقصد تکمیل شوند.
+Production با Gunicorn و WhiteNoise برای فایل‌های static آماده شده و فقط با پیکربندی کامل و secrets امن قابل راه‌اندازی است. پیش از اجرا باید `python manage.py collectstatic --noinput` انجام شود. تنظیمات در نبود PostgreSQL، Redis، کلید حداقل ۵۰ کاراکتری، میزبان صریح بدون wildcard، HTTPS/HSTS و SMTP پیکربندی‌شده fail-closed هستند. پیش از استفاده واقعی، HTTPS، دامنه، backup/restore، پایش خطا، کنترل دسترسی، سیاست نگهداری داده، آزمون بار و بررسی امنیت مستقل باید در محیط مقصد تکمیل شوند.
 
 جزئیات و گیت‌های پذیرش در [راهنمای پذیرش انتشار](RELEASE_GATE_FA.md)، [راهنمای امنیت](README_SECURITY_FA.md) و [راهنمای استقرار رایگان/محلی](DEPLOYMENT_FREE_FA.md) آمده است.
 
