@@ -111,7 +111,7 @@ def run_browser_acceptance(doctor_id, weekday):
             print("Browser step: doctors API response received.", flush=True)
             print(f"Doctors API HTTP {doctors_response.status}: {doctors_response.text()}", flush=True)
             print("Browser step: requesting booking JavaScript.", flush=True)
-            static_response = page.request.get(BASE_URL + "/static/booking/app.js?v=20261225-bookingflow2", timeout=10000)
+            static_response = page.request.get(BASE_URL + "/static/booking/app.js?v=20261225-bookingflow3", timeout=10000)
             print("Browser step: booking JavaScript response received.", flush=True)
             scripts = page.locator("script[src]").evaluate_all("(nodes) => nodes.map(n => n.src)")
             print(f"Booking JS HTTP {static_response.status}; bytes={len(static_response.body())}; scripts={scripts}", flush=True)
