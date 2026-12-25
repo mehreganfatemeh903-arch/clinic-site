@@ -56,7 +56,9 @@ class StaffPortalTests(TestCase):
         dashboard = self.client.get("/staff/")
         self.assertEqual(dashboard.status_code, 200)
         self.assertContains(dashboard, "Other Patient")
-        analytics = self.client.get("/reports/analytics/")
+        start_day = timezone.localdate().isoformat()
+        end_day = (timezone.localdate() + timedelta(days=7)).isoformat()
+        analytics = self.client.get(f"/reports/analytics/?from={start_day}&to={end_day}")
         self.assertEqual(analytics.status_code, 200)
         self.assertEqual(analytics.context["appointment_total"], 2)
 
