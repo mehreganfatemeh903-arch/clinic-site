@@ -147,3 +147,26 @@ class NotificationOutbox(models.Model):
     class Meta:
         ordering = ["next_attempt_at", "created_at"]
         indexes = [models.Index(fields=["status", "next_attempt_at"], name="notif_due_idx")]
+
+
+class ContactInquiry(models.Model):
+    STATUS = [("new", "جدید"), ("handled", "پیگیری‌شده")]
+    full_name = models.CharField(max_length=100)
+    email = models.EmailField(max_length=254, blank=True)
+    phone = models.CharField(max_length=11, blank=True)
+    message = models.TextField(max_length=2000)
+    consent_at = models.DateTimeField()
+    status = models.CharField(max_length=12, choices=STATUS, default="new")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(email="") | ~Q(phone=""),
+                name="contact_has_email_or_phone",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.full_name} / {self.created_at:%Y-%m-%d %H:%M}"
