@@ -132,6 +132,21 @@ class ClinicProductWorkflowTests(TestCase):
         self.assertEqual(visit.referred_to, self.other_doctor)
         self.assertEqual(visit.reception_note, "نیاز به بررسی تخصصی")
 
+    def test_doctor_cannot_reopen_a_completed_visit(self):
+        doctor_user = User.objects.create_user(username="closed-visit-doctor", password="Strong-pass-12345")
+        group, _ = Group.objects.get_or_create(name="Clinic Doctor")
+        doctor_user.groups.add(group)
+        self.doctor.user = doctor_user
+        self.doctor.save(update_fields=["user"])
+        ClinicVisit.objects.create(appointment=self.appointment, status="completed")
+        self.client.force_login(doctor_user)
+        response = self.client.post(reverse("doctor_workspace"), {
+            "appointment": self.appointment.pk, "note": "ثبت بعد از پایان",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "این مراجعه بسته شده است")
+        self.assertFalse(VisitNote.objects.filter(appointment=self.appointment).exists())
+
     def test_original_doctor_loses_access_after_case_is_referred(self):
         doctor_user = User.objects.create_user(username="original-doctor", password="Strong-pass-12345")
         group, _ = Group.objects.get_or_create(name="Clinic Doctor")
@@ -177,6 +192,17 @@ class ClinicProductWorkflowTests(TestCase):
         response = self.client.get(reverse("patient_portal"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse("appointment_manage", args=[self.appointment.manage_token]))
+
+    def test_finance_dashboard_reports_net_confirmed_payments_after_refund(self):
+        admin = User.objects.create_superuser(username="net-finance-admin", email="net@example.com", password="Strong-pass-12345")
+        payment = Payment.objects.create(appointment=self.appointment, mode="full", amount=300000, status="paid")
+        RefundRecord.objects.create(payment=payment, amount=75000, reason="بازپرداخت تأییدشده", status="refunded")
+        self.client.force_login(admin)
+        response = self.client.get(reverse("finance_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["paid_total"], 300000)
+        self.assertEqual(response.context["refunded_total"], 75000)
+        self.assertEqual(response.context["net_paid_total"], 225000)
 
     def test_admin_can_approve_then_mark_refund_only_after_external_confirmation(self):
         admin = User.objects.create_superuser(username="finance-admin", email="admin@example.com", password="Strong-pass-12345")

@@ -2,7 +2,8 @@ from datetime import timedelta
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Sum
+from django.db.models.functions import Coalesce
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -109,14 +110,20 @@ def doctor_workspace(request):
         if assigned_doctor_id != doctor.pk:
             raise PermissionDenied("این پرونده در حال حاضر به پزشک دیگری اختصاص دارد.")
         note = request.POST.get("note", "").strip()
-        if not note:
+        if visit and visit.status in {"completed", "cancelled"}:
+            message = "این مراجعه بسته شده است؛ برای ثبت اصلاحیه باید فرایند الحاقیه مستقل تعریف شود."
+        elif not note:
             message = "یادداشت ویزیت نمی‌تواند خالی باشد."
         else:
-            VisitNote.objects.create(appointment=appointment, doctor=doctor, author=request.user,
-                diagnosis=request.POST.get("diagnosis", "").strip()[:500], note=note,
-                prescription=request.POST.get("prescription", "").strip(),
-                is_final=request.POST.get("is_final") == "yes")
-            ClinicVisit.objects.filter(appointment=appointment).update(status="completed" if request.POST.get("is_final") == "yes" else "in_progress")
+            with transaction.atomic():
+                if visit is None:
+                    visit = ClinicVisit.objects.create(appointment=appointment)
+                VisitNote.objects.create(appointment=appointment, doctor=doctor, author=request.user,
+                    diagnosis=request.POST.get("diagnosis", "").strip()[:500], note=note,
+                    prescription=request.POST.get("prescription", "").strip(),
+                    is_final=request.POST.get("is_final") == "yes")
+                visit.status = "completed" if request.POST.get("is_final") == "yes" else "in_progress"
+                visit.save(update_fields=["status", "updated_at"])
             message = "یادداشت در پرونده ثبت شد."
     return render(request, "booking/doctor_workspace.html", {"doctor": doctor, "appointments": appointments, "message": message})
 
@@ -136,8 +143,20 @@ def finance_dashboard(request):
         raise PermissionDenied("فقط مدیر سامانه به گزارش مالی دسترسی دارد.")
     invoices = PatientInvoice.objects.select_related("appointment", "appointment__slot__doctor").order_by("-created_at")[:200]
     refunds = RefundRecord.objects.select_related("payment", "payment__appointment").order_by("-created_at")[:200]
-    paid_total = sum(Payment.objects.filter(status="paid").values_list("amount", flat=True))
-    return render(request, "booking/finance_dashboard.html", {"invoices": invoices, "refunds": refunds, "paid_total": paid_total})
+    paid_payments = Payment.objects.filter(status="paid").annotate(
+        refunded=Coalesce(
+            Sum("refund_records__amount", filter=Q(refund_records__status="refunded")),
+            0,
+        )
+    )
+    paid_total = sum(item.amount for item in paid_payments)
+    refunded_total = sum(item.refunded for item in paid_payments)
+    net_paid_total = max(0, paid_total - refunded_total)
+    return render(request, "booking/finance_dashboard.html", {
+        "invoices": invoices, "refunds": refunds,
+        "paid_total": paid_total, "refunded_total": refunded_total,
+        "net_paid_total": net_paid_total,
+    })
 
 
 @login_required
