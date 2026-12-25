@@ -49,7 +49,7 @@ function renderDoctorShowcase() {
     empty.className = "empty-state"; host.append(empty); return;
   }
   visible.forEach((d, i) => {
-    const card = el("article", "", "doctor-card reveal");
+    const card = el("article", "", "doctor-card");
     const avatar = el("div", initials(d.name), "doctor-avatar");
     avatar.setAttribute("aria-hidden", "true");
     const meta = el("div", "", "doctor-meta");
@@ -59,17 +59,6 @@ function renderDoctorShowcase() {
     }, "doctor-action");
     card.append(avatar, meta, action); host.append(card);
   });
-  observeReveals();
-}
-function observeReveals() {
-  if (!("IntersectionObserver" in window)) {
-    document.querySelectorAll(".reveal").forEach((node) => node.classList.add("is-visible"));
-    return;
-  }
-  const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
-    if (entry.isIntersecting) { entry.target.classList.add("is-visible"); observer.unobserve(entry.target); }
-  }), {threshold:0.12});
-  document.querySelectorAll(".reveal:not(.is-visible)").forEach((node) => observer.observe(node));
 }
 function draw() {
   const specs = ["ALL", ...new Set(docs.map((d) => d.specialty))];
