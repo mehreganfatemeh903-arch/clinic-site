@@ -29,6 +29,8 @@ class AppointmentReportTests(TestCase):
             codename="view_appointment", content_type__app_label="booking"
         )
         user.user_permissions.add(permission)
+        reception, _ = Group.objects.get_or_create(name="Clinic Reception")
+        user.groups.add(reception)
         self.client.force_login(user)
         return user
 

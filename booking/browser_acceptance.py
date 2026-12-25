@@ -98,6 +98,14 @@ def run_browser_acceptance(doctor_id, weekday):
             response = page.goto(BASE_URL + "/", wait_until="domcontentloaded", timeout=30000)
             print("Browser step: homepage response received.", flush=True)
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
+            guide_button = page.locator("[data-guide-question]").first
+            guide_button.click()
+            page.wait_for_function(
+                "() => document.querySelector('#smart-guide-answer')?.textContent.includes('ثبت درخواست')"
+            )
+            for public_path in ("/about/", "/services/", "/contact/"):
+                info_response = page.request.get(BASE_URL + public_path, timeout=10000)
+                require(info_response.status == 200, f"Public information page failed: {public_path}")
             print("Browser step: requesting doctors API.", flush=True)
             doctors_response = page.request.get(BASE_URL + "/api/doctors/", timeout=10000)
             print("Browser step: doctors API response received.", flush=True)

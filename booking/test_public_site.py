@@ -37,3 +37,11 @@ class PublicExperienceTests(TestCase):
         from django.contrib.staticfiles import finders
         self.assertTrue(finders.find("booking/design-content.json"))
         self.assertIn('data-counter-source="doctor-showcase"', html)
+
+    def test_about_services_and_contact_pages_render_as_unverified_content(self):
+        for path in ("/about/", "/services/", "/contact/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'name="robots" content="noindex,follow"')
+                self.assertContains(response, "اطلاعات تماس واقعی")

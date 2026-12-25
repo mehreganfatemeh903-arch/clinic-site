@@ -718,11 +718,12 @@ def analytics_dashboard(request):
     weekdays = Counter()
     paid_amount = 0
     for item in appointments:
-        day = item.slot.start.date().isoformat()
+        day = timezone.localtime(item.slot.start).date().isoformat()
         daily[day] += 1
         statuses["لغوشده" if item.cancelled else "فعال"] += 1
         doctors[item.slot.doctor.name] += 1
-        visit_types[item.get_visit_type_display()] += 1
+        visit_labels = {"inperson": "حضوری", "video": "تصویری", "text": "متنی"}
+        visit_types[visit_labels.get(item.visit_type, item.get_visit_type_display())] += 1
         weekdays[timezone.localtime(item.slot.start).weekday()] += 1
         for payment in item.payments.all():
             payment_statuses[payment.get_status_display()] += 1
