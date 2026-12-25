@@ -655,7 +655,7 @@ def analytics_dashboard(request):
     return render(request, "booking/analytics_dashboard.html", {
         "role": role, "start_day": start_day.isoformat(), "end_day": end_day.isoformat(),
         "appointment_total": len(appointments), "active_total": statuses["فعال"],
-        "cancelled_total": statuses["لغوشده"], "daily_rows": daily_rows,
+        "cancelled_total": statuses["لغوشده"], "daily_rows": daily_rows, "daily_max": max(daily.values(), default=0),
         "status_rows": [{"label": k, "value": v} for k, v in statuses.items()],
         "doctor_rows": [{"label": k, "value": v} for k, v in doctors.most_common(8)],
         "payment_rows": [{"label": k, "value": v} for k, v in payment_statuses.items()],
