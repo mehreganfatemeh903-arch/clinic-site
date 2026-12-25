@@ -19,7 +19,7 @@ class SuperuserOnlyAdmin(admin.ModelAdmin):
 
 
 @admin.register(Doctor)
-class DoctorAdmin(admin.ModelAdmin):
+class DoctorAdmin(SuperuserOnlyAdmin):
     list_display = ["name", "specialty", "user", "is_active"]
     list_filter = ["specialty", "is_active"]
     search_fields = ["name", "specialty", "user__username"]
@@ -35,7 +35,7 @@ class DoctorAdmin(admin.ModelAdmin):
 
 
 @admin.register(Slot)
-class SlotAdmin(admin.ModelAdmin):
+class SlotAdmin(SuperuserOnlyAdmin):
     list_display = ["doctor", "start"]
     list_filter = ["doctor"]
     date_hierarchy = "start"
@@ -64,7 +64,7 @@ class PaymentAdmin(SuperuserOnlyAdmin):
 
 
 @admin.register(DoctorSchedule)
-class DoctorScheduleAdmin(admin.ModelAdmin):
+class DoctorScheduleAdmin(SuperuserOnlyAdmin):
     list_display = ["doctor", "weekday", "start_time", "end_time", "slot_minutes", "is_active"]
     list_filter = ["doctor", "weekday", "is_active"]
     def has_add_permission(self, request): return False
@@ -73,7 +73,7 @@ class DoctorScheduleAdmin(admin.ModelAdmin):
 
 
 @admin.register(DoctorTimeOff)
-class DoctorTimeOffAdmin(admin.ModelAdmin):
+class DoctorTimeOffAdmin(SuperuserOnlyAdmin):
     list_display = ["doctor", "start", "end", "reason"]
     list_filter = ["doctor"]
     def has_add_permission(self, request): return False
