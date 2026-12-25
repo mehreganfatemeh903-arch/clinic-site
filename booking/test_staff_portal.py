@@ -42,6 +42,11 @@ class StaffPortalTests(TestCase):
         self.assertContains(response, "Own Patient")
         self.assertNotContains(response, "Other Patient")
         self.assertNotContains(response, "مدیریت نوبت")
+        self.assertContains(
+            response,
+            '<div class="staff-links"><a class="btn" href="/reports/analytics/">گزارش‌ها و نمودارهای مدیریتی</a></div>',
+            html=True,
+        )
 
     def test_referred_appointments_appear_only_for_receiving_doctor_in_dashboard_and_analytics(self):
         ClinicVisit.objects.create(
