@@ -202,6 +202,37 @@ def run_browser_acceptance(doctor_id, weekday):
             if settings.PAYMENT_TEST_MODE:
                 page.get_by_text("این درگاه بانکی واقعی نیست").wait_for()
                 assert_no_horizontal_overflow(page, [320, 360, 390, 768])
+                payment_form_state = page.evaluate("""() => {
+                    const form = document.querySelector('form[action*="/result/"]');
+                    return {
+                        href: location.href,
+                        origin: location.origin,
+                        referrer: document.referrer,
+                        frameElement: window.frameElement ? {
+                            tag: window.frameElement.tagName,
+                            sandbox: window.frameElement.getAttribute("sandbox")
+                        } : null,
+                        formAction: form?.action || null,
+                        formMethod: form?.method || null,
+                        csrfFieldPresent: Boolean(form?.querySelector('input[name="csrfmiddlewaretoken"]')),
+                        cookiePresent: document.cookie.split(";").some(item => item.trim().startsWith("csrftoken="))
+                    };
+                }""")
+                print(f"Payment form browser context: {payment_form_state}", flush=True)
+                def trace_payment_post(request):
+                    if request.method == "POST" and "/payment/mock/" in request.url and request.url.endswith("/result/"):
+                        try:
+                            headers = request.all_headers()
+                        except Exception:
+                            headers = {}
+                        print(
+                            "Payment POST trace: "
+                            f"url={request.url}; frame_url={request.frame.url}; "
+                            f"origin={headers.get('origin')}; referer={headers.get('referer')}; "
+                            f"sec_fetch_site={headers.get('sec-fetch-site')}",
+                            flush=True,
+                        )
+                page.on("request", trace_payment_post)
                 page.get_by_role("button", name="شبیه‌سازی موفق").click()
                 page.get_by_text("پرداخت آزمایشی موفق بود").wait_for()
                 assert_no_horizontal_overflow(page, [320, 390, 768])
