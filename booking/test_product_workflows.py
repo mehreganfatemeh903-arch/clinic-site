@@ -110,7 +110,7 @@ class ClinicProductWorkflowTests(TestCase):
     def test_invoice_balance_reflects_completed_refunds(self):
         invoice = PatientInvoice.objects.create(appointment=self.appointment, subtotal=500000, discount=50000, status="issued")
         self.assertEqual(invoice.total, 450000)
-        payment = Payment.objects.create(appointment=self.appointment, mode="deposit", amount=100000, status="paid")
+        payment = Payment.objects.create(appointment=self.appointment, invoice=invoice, mode="deposit", amount=100000, status="paid")
         self.assertEqual(invoice.balance, 350000)
         RefundRecord.objects.create(payment=payment, amount=25000, reason="استرداد جزئی", status="refunded")
         self.assertEqual(invoice.paid_amount, 75000)

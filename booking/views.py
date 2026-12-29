@@ -624,6 +624,8 @@ def staff_appointment_manage(request, appointment_id):
                             payment.status = "paid"
                             payment.paid_at = timezone.now()
                             payment.save(update_fields=["status", "paid_at"])
+                            if payment.invoice_id:
+                                payment.invoice.refresh_payment_status()
                             AuditEvent.objects.create(
                                 action="payment_paid", appointment=appointment, payment=payment,
                                 actor_label=request.user.get_username()[:100],

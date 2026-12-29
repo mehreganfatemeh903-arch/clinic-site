@@ -215,6 +215,9 @@ def _finance_report_queryset(request):
     refund_qs = RefundRecord.objects.filter(status="refunded").select_related(
         "payment", "payment__appointment", "payment__appointment__slot__doctor"
     )
+    refund_history = RefundRecord.objects.select_related(
+        "payment", "payment__appointment", "payment__appointment__slot__doctor"
+    )
     invoice_qs = PatientInvoice.objects.select_related(
         "appointment", "appointment__slot__doctor"
     )
@@ -234,10 +237,12 @@ def _finance_report_queryset(request):
         if date_from:
             payment_qs = payment_qs.filter(created_at__date__gte=date_from)
             refund_qs = refund_qs.filter(processed_at__date__gte=date_from)
+            refund_history = refund_history.filter(created_at__date__gte=date_from)
             invoice_qs = invoice_qs.filter(created_at__date__gte=date_from)
         if date_to:
             payment_qs = payment_qs.filter(created_at__date__lte=date_to)
             refund_qs = refund_qs.filter(processed_at__date__lte=date_to)
+            refund_history = refund_history.filter(created_at__date__lte=date_to)
             invoice_qs = invoice_qs.filter(created_at__date__lte=date_to)
     if doctor_id:
         if not doctor_id.isdigit():
@@ -245,9 +250,10 @@ def _finance_report_queryset(request):
         else:
             payment_qs = payment_qs.filter(appointment__slot__doctor_id=int(doctor_id))
             refund_qs = refund_qs.filter(payment__appointment__slot__doctor_id=int(doctor_id))
+            refund_history = refund_history.filter(payment__appointment__slot__doctor_id=int(doctor_id))
             invoice_qs = invoice_qs.filter(appointment__slot__doctor_id=int(doctor_id))
     return {
-        "payments": payment_qs, "refunds": refund_qs, "invoices": invoice_qs,
+        "payments": payment_qs, "refunds": refund_qs, "refund_history": refund_history, "invoices": invoice_qs,
         "date_from": date_from_raw, "date_to": date_to_raw,
         "selected_doctor": doctor_id, "filter_error": filter_error,
     }
@@ -264,9 +270,7 @@ def finance_dashboard(request):
     refunded_total = refund_qs.aggregate(total=Coalesce(Sum("amount"), 0))["total"]
     net_paid_total = max(0, paid_total - refunded_total)
     invoices = invoice_qs.order_by("-created_at")[:200]
-    refunds = RefundRecord.objects.select_related("payment", "payment__appointment").order_by("-created_at")[:200]
-    if report["selected_doctor"]:
-        refunds = refunds.filter(payment__appointment__slot__doctor_id=report["selected_doctor"])
+    refunds = report["refund_history"].order_by("-created_at")[:200]
     appointments = Appointment.objects.select_related("slot", "slot__doctor").order_by("-slot__start")[:200]
     invoiceable_appointments = (
         Appointment.objects.filter(cancelled=False)
@@ -339,7 +343,7 @@ def create_patient_invoice(request):
         appointment_id = int(request.POST.get("appointment", ""))
         subtotal = int(request.POST.get("subtotal", "0"))
         discount = int(request.POST.get("discount", "0"))
-        if subtotal < 0 or discount < 0 or discount > subtotal:
+        if subtotal < 1 or discount < 0 or discount >= subtotal:
             raise ValueError
     except (ValueError, TypeError):
         return HttpResponseForbidden("اطلاعات نوبت یا مبلغ فاکتور معتبر نیست.")
