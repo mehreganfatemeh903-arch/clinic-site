@@ -217,6 +217,8 @@ def book_view(request):
         return fail("taken" if taken else "invalid")
     checkout_url = reverse("payment_mock", args=[payment.reference]) if settings.PAYMENT_TEST_MODE else None
     if not settings.PAYMENT_TEST_MODE and settings.ZARINPAL_MERCHANT_ID:
+        payment.provider = "zarinpal"
+        payment.save(update_fields=["provider"])
         callback_url = request.build_absolute_uri(
             reverse("payment_zarinpal_callback", args=[payment.reference])
         )
