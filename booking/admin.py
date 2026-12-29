@@ -55,7 +55,7 @@ class AppointmentAdmin(SuperuserOnlyAdmin):
     list_display = ["patient_name", "phone", "slot", "visit_type", "cancelled"]
     list_filter = ["visit_type", "cancelled"]
     search_fields = ["patient_name", "phone"]
-    readonly_fields = ["patient_name", "phone", "slot", "visit_type", "cancelled", "manage_token"]
+    readonly_fields = ["patient_name", "phone", "email", "email_notifications_consent", "slot", "visit_type", "cancelled", "privacy_consent_at", "privacy_policy_version", "manage_token"]
     def has_add_permission(self, request): return False
     def has_delete_permission(self, request, obj=None): return False
 
