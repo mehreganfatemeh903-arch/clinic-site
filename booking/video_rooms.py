@@ -4,6 +4,7 @@ from datetime import timedelta
 import jwt
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
@@ -37,6 +38,21 @@ def video_room(request, appointment_id):
         return HttpResponse("سرویس ویزیت تصویری این مرکز هنوز پیکربندی نشده است.", status=503)
     appointment = get_object_or_404(Appointment.objects.select_related("slot", "slot__doctor", "clinic_visit"), pk=appointment_id, cancelled=False, visit_type="video")
     display_name, moderator = _authorized_meeting_role(request.user, appointment)
+    visit = getattr(appointment, "clinic_visit", None)
+    if visit and visit.status in {"completed", "cancelled"}:
+        raise PermissionDenied("این مراجعه پایان یافته یا لغو شده است.")
+    if not appointment.payments.filter(status="paid").exists():
+        raise PermissionDenied("ورود به ویزیت تصویری پس از تأیید پرداخت امکان‌پذیر است.")
+    throttle_key = f"jitsi-token:{appointment.pk}:{request.user.pk}"
+    try:
+        if not cache.add(throttle_key, 1, timeout=60):
+            issued_count = cache.incr(throttle_key)
+        else:
+            issued_count = 1
+    except Exception:
+        return HttpResponse("سرویس کنترل دسترسی موقتاً در دسترس نیست.", status=503)
+    if issued_count > 8:
+        return HttpResponse("درخواست‌های ورود بیش از حد مجاز است؛ یک دقیقه بعد دوباره تلاش کنید.", status=429)
     now = timezone.now()
     earliest = appointment.slot.start - timedelta(minutes=settings.JITSI_JOIN_BEFORE_MINUTES)
     latest = appointment.slot.start + timedelta(minutes=settings.JITSI_JOIN_AFTER_MINUTES)
