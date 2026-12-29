@@ -234,5 +234,5 @@ document.addEventListener("keydown", (event) => {
 document.querySelectorAll('a[href^="#"]').forEach((link) => link.addEventListener("click", () => {
   $("primary-nav")?.classList.remove("is-open"); $("mobile-menu-toggle")?.setAttribute("aria-expanded","false");
 }));
-observeReveals();
+// Reveal animations are initialized by motion.js.
 })();
