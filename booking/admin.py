@@ -152,7 +152,8 @@ class LaunchPaymentAdmin(SuperuserOnlyAdmin):
 
 @admin.register(PatientProfile)
 class PatientProfileAdmin(SuperuserOnlyAdmin):
-    list_display = ("user", "phone", "birth_date", "created_at")
+    list_display = ("user", "phone", "phone_verified_at", "birth_date", "created_at")
+    list_filter = ("phone_verified_at",)
     search_fields = ("user__username", "user__first_name", "user__last_name", "phone")
     readonly_fields = ("created_at",)
 
