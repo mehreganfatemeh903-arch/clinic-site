@@ -205,7 +205,7 @@ class PublicExperienceTests(TestCase):
             self.assertIn('id="main-content"', html, path)
 
         patient = user_model.objects.create_user(username="a11y-patient", password="test-only-password")
-        PatientProfile.objects.create(user=patient, phone="09125550001")
+        PatientProfile.objects.create(user=patient, phone="09125550001", phone_verified_at=__import__("django.utils.timezone", fromlist=["now"]).now())
         self.client.force_login(patient)
         assert_private_workspace("/patient/")
 
