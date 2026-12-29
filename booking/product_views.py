@@ -3,6 +3,7 @@ import csv
 import os
 import secrets
 from django.conf import settings
+from django.contrib.auth import get_user_model, login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -18,8 +19,50 @@ from django.views.decorators.http import require_http_methods, require_POST
 from .models import Appointment, AuditEvent, Doctor, Payment, Slot, validate_public_slot
 from .product_models import PatientProfile, PatientPhoneVerificationCode, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, ClinicService
 from .notifications import enqueue_appointment_sms
-from .product_forms import ContactInquiryForm
+from .product_forms import ContactInquiryForm, PatientRegistrationForm
 from .sms_provider import SmsProviderError, send_verification_code
+
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def patient_register(request):
+    if request.user.is_authenticated:
+        profile = PatientProfile.objects.filter(user=request.user).first()
+        if profile:
+            return redirect("patient_portal" if profile.phone_verified_at else "patient_phone_verification")
+        return redirect("staff_dashboard")
+
+    form = PatientRegistrationForm(request.POST or None)
+    if request.method == "POST":
+        if request.POST.get("website", "").strip():
+            return redirect("login")
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    user = get_user_model().objects.create_user(
+                        username=form.cleaned_data["phone"],
+                        email=form.cleaned_data["email"],
+                        first_name=form.cleaned_data["full_name"],
+                        password=form.cleaned_data["password1"],
+                    )
+                    profile = PatientProfile.objects.create(
+                        user=user,
+                        phone=form.cleaned_data["phone"],
+                    )
+                    AuditEvent.objects.create(
+                        action="patient_account_created",
+                        actor_label="patient_self_registration",
+                        details={"patient_profile_id": profile.pk},
+                    )
+            except IntegrityError:
+                form.add_error(None, "ساخت حساب انجام نشد؛ ممکن است شماره یا ایمیل قبلاً ثبت شده باشد. وارد شوید یا با پذیرش تماس بگیرید.")
+            else:
+                auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+                return redirect("patient_phone_verification")
+
+    return render(request, "booking/patient_register.html", {"form": form}, status=400 if request.method == "POST" and form.errors else 200)
+
 
 
 def _role(user):
