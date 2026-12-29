@@ -30,8 +30,36 @@
     <section class="section info-content-section">
       <div class="container">
         {% if page_key == "services" %}
-          <div class="section-heading"><span class="eyebrow">REGISTERED SPECIALTIES / تخصص‌های ثبت‌شده</span><h2>فهرست پزشکان فعال</h2><p>این فهرست مستقیماً از اطلاعات ثبت‌شده پزشکان فعال سامانه ساخته می‌شود؛ نمایش آن به معنی تأیید خدمت یا تعرفه‌ای خارج از اطلاعات مرکز نیست.</p></div>
+          <div class="section-heading"><span class="eyebrow">CLINIC SERVICES / خدمات قابل ارائه</span><h2>فهرست خدمات تأییدشده</h2><p>این فهرست از خدماتی ساخته می‌شود که مدیریت مرکز ثبت و برای نمایش عمومی منتشر کرده است.</p></div>
+          {% if services %}
+            <div class="info-feature-grid">
+              {% for service in services %}
+                <article class="info-feature-card">
+                  <span>{{ forloop.counter|stringformat:"02d" }}</span>
+                  <h2>{{ service.name }}</h2>
+                  <p>{{ service.short_description }}</p>
+                  {% if service.description %}<p>{{ service.description }}</p>{% endif %}
+                  {% if service.duration_minutes %}<p><strong>مدت تقریبی:</strong> {{ service.duration_minutes }} دقیقه</p>{% endif %}
+                  {% if service.price_amount %}<p><strong>تعرفه ثبت‌شده:</strong> {{ service.price_amount }} ریال</p>{% elif service.price_note %}<p><strong>تعرفه:</strong> {{ service.price_note }}</p>{% else %}<p>تعرفه هنگام هماهنگی با مرکز اعلام می‌شود.</p>{% endif %}
+                  {% with assigned_doctors=service.doctors.all %}
+                    {% if assigned_doctors %}
+                      <p><strong>پزشکان مرتبط:</strong></p>
+                      <ul>
+                        {% for doctor in assigned_doctors %}
+                          {% if doctor.is_active %}<li><a href="{% url 'doctor_detail' doctor.pk %}">{{ doctor.name }}</a></li>{% endif %}
+                        {% endfor %}
+                      </ul>
+                    {% endif %}
+                  {% endwith %}
+                  <a href="/#book">مشاهده زمان‌های رزرو <span aria-hidden="true">←</span></a>
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="info-empty"><strong>هنوز خدمتی برای انتشار ثبت نشده است.</strong><p>مدیریت مرکز می‌تواند از پنل مدیریت، خدمات، توضیحات، تعرفه، مدت و پزشکان مرتبط را ثبت و پس از تأیید منتشر کند.</p></div>
+          {% endif %}
           {% if service_doctors %}
+            <div class="section-heading"><span class="eyebrow">REGISTERED SPECIALTIES / تخصص‌های ثبت‌شده</span><h2>پزشکان فعال</h2><p>فهرست پزشکان از اطلاعات ثبت‌شده سامانه نمایش داده می‌شود.</p></div>
             <div class="info-doctor-grid">
               {% for doctor in service_doctors %}
                 <article class="info-doctor-card">
@@ -41,8 +69,6 @@
                 </article>
               {% endfor %}
             </div>
-          {% else %}
-            <div class="info-empty"><strong>هنوز پزشکی برای نمایش ثبت نشده است.</strong><p>پس از ثبت و فعال‌سازی پزشکان توسط مدیریت، فهرست در همین صفحه نمایش داده می‌شود.</p></div>
           {% endif %}
         {% elif page_key == "contact" %}
           <div class="section-heading"><span class="eyebrow">CONTACT DETAILS / راه‌های ارتباطی</span><h2>راه‌های ارتباط رسمی</h2><p>برای حفظ دقت اطلاعات، فقط راه‌های ارتباطی ثبت‌شده در تنظیمات مرکز نمایش داده می‌شوند.</p></div>

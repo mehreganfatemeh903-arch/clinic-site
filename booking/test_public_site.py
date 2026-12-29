@@ -134,6 +134,44 @@ class PublicExperienceTests(TestCase):
         self.assertNotContains(response, inactive.name)
         self.assertNotContains(response, inactive.specialty)
 
+    def test_services_page_lists_only_published_active_clinic_services(self):
+        from booking.models import Doctor
+        from booking.product_models import ClinicService
+
+        doctor = Doctor.objects.create(name="پزشک خدمت تأییدشده", specialty="داخلی")
+        published = ClinicService.objects.create(
+            name="ویزیت تخصصی",
+            slug="specialist-visit",
+            short_description="ویزیت با پزشک متخصص",
+            description="شرح تأییدشده خدمت برای نمایش عمومی.",
+            duration_minutes=30,
+            price_amount=2500000,
+            is_published=True,
+        )
+        published.doctors.add(doctor)
+        ClinicService.objects.create(
+            name="خدمت پیش‌نویس",
+            slug="draft-service",
+            short_description="این خدمت هنوز تأیید نشده است.",
+            is_published=False,
+        )
+        ClinicService.objects.create(
+            name="خدمت غیرفعال",
+            slug="inactive-service",
+            short_description="این خدمت غیرفعال است.",
+            is_active=False,
+            is_published=True,
+        )
+
+        response = self.client.get("/services/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ویزیت تخصصی")
+        self.assertContains(response, "ویزیت با پزشک متخصص")
+        self.assertContains(response, "2500000 ریال")
+        self.assertContains(response, f'href="/doctors/{doctor.pk}/"')
+        self.assertNotContains(response, "خدمت پیش‌نویس")
+        self.assertNotContains(response, "خدمت غیرفعال")
+
     def test_contact_page_does_not_invent_unconfigured_contact_details(self):
         import os
         from unittest.mock import patch

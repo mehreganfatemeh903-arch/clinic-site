@@ -13,7 +13,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .models import Appointment, AuditEvent, Doctor, Payment, Slot, validate_public_slot
-from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord
+from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, ClinicService
 from .notifications import enqueue_appointment_sms
 from .product_forms import ContactInquiryForm
 
@@ -483,12 +483,14 @@ def services_page(request):
     body = os.environ.get("CLINIC_SERVICES_TEXT", "").strip()[:3000] or (
         "برای مشاهده خدمات فعال، زمان‌های قابل رزرو و جزئیات هر خدمت با پذیرش مرکز هماهنگ کنید. هیچ خدمت یا تعرفه‌ای بدون تأیید مرکز اعلام نمی‌شود."
     )
+    services = ClinicService.objects.filter(is_active=True, is_published=True).prefetch_related("doctors")
     service_doctors = Doctor.objects.filter(is_active=True).exclude(specialty="").order_by("specialty", "name")
     return render(request, "booking/public_info.html", {
         "page_key": "services", "page_title": "خدمات مرکز",
         "heading": "خدمات و نوبت‌دهی", "body": body,
+        "services": services,
         "service_doctors": service_doctors,
-        "notice": "فهرست تخصص‌ها از پزشکان فعال ثبت‌شده ساخته می‌شود. شرح خدمات، تعرفه‌ها و شرایط ارائه هر خدمت باید توسط مرکز تأیید شود.",
+        "notice": "فقط خدمات فعال و منتشرشده توسط مدیریت نمایش داده می‌شوند. قیمت و مدت فقط در صورت ثبت و تأیید مرکز نمایش داده می‌شود.",
     })
 
 

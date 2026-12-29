@@ -185,3 +185,32 @@ class ContactInquiry(models.Model):
 
     def __str__(self):
         return f"{self.full_name} / {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class ClinicService(models.Model):
+    """A clinic-managed public service catalogue entry; unpublished by default."""
+    name = models.CharField(max_length=120)
+    slug = models.SlugField(max_length=140, unique=True)
+    short_description = models.CharField(max_length=280)
+    description = models.TextField(blank=True)
+    duration_minutes = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(5)]
+    )
+    price_amount = models.PositiveBigIntegerField(null=True, blank=True)
+    price_note = models.CharField(max_length=180, blank=True)
+    doctors = models.ManyToManyField(
+        Doctor, blank=True, related_name="clinic_services"
+    )
+    is_active = models.BooleanField(default=True)
+    is_published = models.BooleanField(default=False)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+        verbose_name = "خدمت مرکز"
+        verbose_name_plural = "خدمات مرکز"
+
+    def __str__(self):
+        return self.name

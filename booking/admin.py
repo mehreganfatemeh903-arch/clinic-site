@@ -1,6 +1,6 @@
 from django.contrib import admin
 from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Slot, Payment, LaunchInvoice, LaunchPayment, PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, NotificationOutbox
-from .product_models import DailyQueueCounter, ContactInquiry
+from .product_models import DailyQueueCounter, ContactInquiry, ClinicService
 
 
 class SuperuserOnlyAdmin(admin.ModelAdmin):
@@ -32,6 +32,15 @@ class DoctorAdmin(SuperuserOnlyAdmin):
         super().save_model(request, obj, form, change)
         if change and old_active != obj.is_active:
             AuditEvent.objects.create(action="doctor_status_changed", actor_label=request.user.get_username()[:100], details={"doctor_id": obj.id, "old_active": old_active, "new_active": obj.is_active})
+
+
+@admin.register(ClinicService)
+class ClinicServiceAdmin(SuperuserOnlyAdmin):
+    list_display = ("name", "is_active", "is_published", "sort_order", "duration_minutes", "price_amount")
+    list_filter = ("is_active", "is_published")
+    search_fields = ("name", "slug", "short_description", "description")
+    filter_horizontal = ("doctors",)
+    ordering = ("sort_order", "name")
 
 
 @admin.register(Slot)
