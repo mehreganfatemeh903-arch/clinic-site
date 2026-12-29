@@ -37,6 +37,31 @@ jobs:
       - run: node --check booking/static/booking/staff.js
       - run: python -m json.tool booking/static/booking/design-content.json > /dev/null
       - run: python manage.py check
+      - name: Validate secure staging settings with payment sandbox
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          for line in Path(".env.staging.example").read_text(encoding="utf-8").splitlines():
+              line = line.strip()
+              if not line or line.startswith("#") or "=" not in line:
+                  continue
+              key, value = line.split("=", 1)
+              os.environ[key] = value
+          os.environ["DATABASE_URL"] = "postgresql://araman_staging:ci-placeholder@127.0.0.1:5432/araman_staging"
+          os.environ["DB_SSLMODE"] = "disable"
+          os.environ["REDIS_URL"] = "redis://127.0.0.1:6379/0"
+          os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+          import django
+          django.setup()
+          from django.conf import settings
+          from django.core.management import call_command
+          assert settings.DEBUG is False
+          assert settings.DEPLOYMENT_ENV == "staging"
+          assert settings.ZARINPAL_SANDBOX is True
+          assert settings.PAYMENT_TEST_MODE is False
+          call_command("check")
+          PY
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py collectstatic --noinput
       - run: python manage.py test
