@@ -53,7 +53,7 @@ def patient_register(request):
                     AuditEvent.objects.create(
                         action="patient_account_created",
                         actor_label="patient_self_registration",
-                        details={"patient_profile_id": profile.pk},
+                        details={"patient_profile_id": profile.pk, "privacy_policy_version": settings.PRIVACY_POLICY_VERSION, "consent": True},
                     )
             except IntegrityError:
                 form.add_error(None, "ساخت حساب انجام نشد؛ ممکن است شماره یا ایمیل قبلاً ثبت شده باشد. وارد شوید یا با پذیرش تماس بگیرید.")
