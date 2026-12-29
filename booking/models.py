@@ -35,6 +35,8 @@ class Appointment(models.Model):
     slot = models.ForeignKey(Slot, on_delete=models.PROTECT, related_name="appointments")
     patient_name = models.CharField(max_length=100)
     phone = models.CharField(max_length=11, validators=[RegexValidator(r"^09[0-9]{9}$")])
+    email = models.EmailField(max_length=254, blank=True)
+    email_notifications_consent = models.BooleanField(default=False)
     visit_type = models.CharField(max_length=10, choices=VISIT)
     cancelled = models.BooleanField(default=False)
     privacy_consent_at = models.DateTimeField(null=True, blank=True)
@@ -104,7 +106,7 @@ def validate_public_slot(slot, now=None):
         raise ValidationError("This time cannot be booked.")
 
 
-def book(slot, patient_name, phone, visit_type):
+def book(slot, patient_name, phone, visit_type, email="", email_notifications_consent=False):
     try:
         with transaction.atomic():
             # Serialize booking against concurrent schedule/time-off changes for this doctor.
@@ -112,7 +114,8 @@ def book(slot, patient_name, phone, visit_type):
             locked_slot = Slot.objects.select_for_update().select_related("doctor").get(pk=slot.pk)
             validate_public_slot(locked_slot)
             item = Appointment(
-                slot=locked_slot, patient_name=patient_name, phone=phone, visit_type=visit_type
+                slot=locked_slot, patient_name=patient_name, phone=phone, visit_type=visit_type,
+                email=email, email_notifications_consent=email_notifications_consent,
             )
             item.full_clean(validate_constraints=False)
             item.save()
