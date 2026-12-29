@@ -8,6 +8,11 @@ def env_bool(name, default=False):
     return os.environ.get(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 DEBUG = env_bool("DJANGO_DEBUG", False)
+DEPLOYMENT_ENV = os.environ.get("DEPLOYMENT_ENV", "development" if DEBUG else "production").strip().lower()
+if DEPLOYMENT_ENV not in {"development", "staging", "production"}:
+    raise RuntimeError("DEPLOYMENT_ENV must be development, staging, or production.")
+if not DEBUG and DEPLOYMENT_ENV == "development":
+    raise RuntimeError("DJANGO_DEBUG=True is required for the development deployment environment.")
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if not DEBUG:
@@ -97,8 +102,8 @@ PAYMENT_DEPOSIT_AMOUNT = int(os.environ.get("PAYMENT_DEPOSIT_AMOUNT", "150000"))
 PAYMENT_FULL_AMOUNT = int(os.environ.get("PAYMENT_FULL_AMOUNT", "500000"))
 ZARINPAL_MERCHANT_ID = os.environ.get("ZARINPAL_MERCHANT_ID", "").strip()
 ZARINPAL_SANDBOX = env_bool("ZARINPAL_SANDBOX", False)
-if not DEBUG and ZARINPAL_SANDBOX:
-    raise RuntimeError("ZARINPAL_SANDBOX must be disabled in production.")
+if not DEBUG and DEPLOYMENT_ENV == "production" and ZARINPAL_SANDBOX:
+    raise RuntimeError("ZARINPAL_SANDBOX must be disabled in production; secure staging may use the sandbox gateway.")
 
 KAVENEGAR_API_KEY = os.environ.get("KAVENEGAR_API_KEY", "").strip()
 KAVENEGAR_SENDER = os.environ.get("KAVENEGAR_SENDER", "").strip()
