@@ -43,8 +43,10 @@ def video_room(request, appointment_id):
     if now < earliest or now > latest:
         raise PermissionDenied("اتاق ویزیت فقط در بازه زمانی تعیین‌شده برای نوبت در دسترس است.")
     room_name = "araman-" + uuid.uuid5(uuid.NAMESPACE_URL, str(appointment.manage_token)).hex
-    issued_at = datetime.now(datetime_timezone.utc)
+    issued_at = timezone.now()
     expires_at = min(issued_at + timedelta(minutes=settings.JITSI_TOKEN_TTL_MINUTES), latest)
+    if expires_at <= issued_at:
+        raise PermissionDenied("مهلت ورود به این جلسه پایان یافته است.")
     token = jwt.encode({
         "iss": settings.JITSI_APP_ID, "aud": "jitsi", "sub": settings.JITSI_DOMAIN,
         "room": room_name, "iat": int(issued_at.timestamp()),
