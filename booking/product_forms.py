@@ -103,9 +103,15 @@ class PatientRegistrationForm(forms.Form):
         return email
 
     def clean_password1(self):
+        from django.contrib.auth import get_user_model
         from django.contrib.auth.password_validation import validate_password
         password = self.cleaned_data["password1"]
-        validate_password(password)
+        candidate = get_user_model()(
+            username=self.cleaned_data.get("phone", ""),
+            email=self.cleaned_data.get("email", ""),
+            first_name=self.cleaned_data.get("full_name", ""),
+        )
+        validate_password(password, user=candidate)
         return password
 
     def clean(self):
