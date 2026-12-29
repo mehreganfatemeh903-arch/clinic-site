@@ -60,6 +60,7 @@ jobs:
           assert settings.DEPLOYMENT_ENV == "staging"
           assert settings.ZARINPAL_SANDBOX is True
           assert settings.PAYMENT_TEST_MODE is False
+          assert settings.EMAIL_USE_TLS or settings.EMAIL_USE_SSL
           call_command("check")
           PY
       - run: python manage.py makemigrations --check --dry-run
