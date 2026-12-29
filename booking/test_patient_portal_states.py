@@ -16,7 +16,7 @@ class PatientPortalVisitStateTests(TestCase):
             username="portal-status-patient",
             password="Strong-test-password-2026!",
         )
-        PatientProfile.objects.create(user=self.user, phone="09127770000")
+        PatientProfile.objects.create(user=self.user, phone="09127770000", phone_verified_at=timezone.now())
         self.doctor = Doctor.objects.create(name="پزشک وضعیت مراجعه", specialty="عمومی")
 
     def test_patient_portal_distinguishes_completed_and_cancelled_visits(self):
