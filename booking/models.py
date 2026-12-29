@@ -218,6 +218,7 @@ class AuditEvent(models.Model):
         ("visit_checked_in", "Patient checked in"),
         ("visit_referred", "Patient referred"),
         ("visit_cancelled", "Visit cancelled"),
+        ("patient_phone_verified", "Patient phone verified"),
         ("clinical_note_created", "Clinical note created"),
         ("invoice_issued", "Patient invoice issued"),
         ("refund_requested", "Refund requested"),

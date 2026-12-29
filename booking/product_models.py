@@ -21,6 +21,28 @@ class PatientProfile(models.Model):
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.get_username()} ({self.phone})"
 
+ 
+
+class PatientPhoneVerificationCode(models.Model):
+    profile = models.ForeignKey(
+        PatientProfile, on_delete=models.CASCADE, related_name="verification_codes"
+    )
+    phone = models.CharField(max_length=11)
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["profile", "consumed_at", "expires_at"],
+                name="patient_otp_active_idx",
+            )
+        ]
+
 
 class DailyQueueCounter(models.Model):
     day = models.DateField(unique=True)

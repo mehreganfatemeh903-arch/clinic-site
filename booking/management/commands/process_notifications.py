@@ -37,8 +37,11 @@ class Command(BaseCommand):
                     if settings.EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend" or not settings.EMAIL_HOST:
                         raise RuntimeError("SMTP واقعی پیکربندی نشده است؛ ارسال ایمیل به‌عنوان موفق ثبت نشد.")
                     send_mail(item.subject, item.body, settings.DEFAULT_FROM_EMAIL, [item.recipient], fail_silently=False)
+                elif item.channel == "sms":
+                    from booking.sms_provider import send_sms
+                    send_sms(item.recipient, item.body)
                 else:
-                    raise RuntimeError("درگاه پیامک تنظیم نشده است؛ پیامک ارسال نشد.")
+                    raise RuntimeError("کانال اعلان پشتیبانی نمی‌شود.")
             except Exception as exc:
                 item.last_error = str(exc)[:1000]
                 item.status = "failed" if item.attempts >= item.max_attempts else "pending"

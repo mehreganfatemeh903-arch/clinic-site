@@ -22,9 +22,10 @@ class RequestSecurityMiddleware:
         path = request.path
         auth_post = request.method == "POST" and path in self.AUTH_POST_PATHS
         guide_post = request.method == "POST" and path == "/api/guide/"
+        patient_verify_post = request.method == "POST" and path == "/patient/verify-phone/"
         protected = path in {"/api/book/", "/contact/"} or path.startswith("/appointment/manage/") or (
             path.startswith("/payment/mock/") and path.endswith("/result/")
-        ) or auth_post or guide_post
+        ) or auth_post or guide_post or patient_verify_post
         if protected:
             try:
                 declared_length = int(request.META.get("CONTENT_LENGTH") or 0)
@@ -43,6 +44,8 @@ class RequestSecurityMiddleware:
                     bucket, limit = "contact", 5
                 elif path == "/api/guide/":
                     bucket, limit = "guide", 20
+                elif path == "/patient/verify-phone/":
+                    bucket, limit = "patient_verify", 5
                 elif path.startswith("/appointment/manage/"):
                     bucket, limit = "manage", 10
                 elif path.startswith("/payment/mock/"):
