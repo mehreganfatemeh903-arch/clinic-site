@@ -75,7 +75,7 @@ class AppointmentEmailNotificationTests(TestCase):
         EMAIL_HOST="smtp.example.test",
         DEFAULT_FROM_EMAIL="no-reply@example.test",
     )
-    @patch("booking.management.commands.process_notifications.send_mail")
+    @patch("booking.management.commands.process_notifications.send_mail", return_value=1)
     def test_notification_worker_marks_email_sent_only_after_smtp_accepts(self, send_mail_mock):
         item = NotificationOutbox.objects.create(
             channel="email",
