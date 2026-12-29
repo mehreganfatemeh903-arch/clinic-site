@@ -1,12 +1,19 @@
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 import http.client
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+if os.environ.get("DATABASE_URL", "").strip():
+    raise RuntimeError("Browser acceptance refuses to run against a configured PostgreSQL database.")
+
+BROWSER_TEST_DIR = Path(tempfile.mkdtemp(prefix="araman-browser-test-"))
+os.environ["ARAMAN_BROWSER_TEST_DB"] = str(BROWSER_TEST_DIR / "browser-test.sqlite3")
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
 import django
@@ -387,6 +394,8 @@ def main():
             except subprocess.TimeoutExpired:
                 server.kill()
                 server.wait(timeout=5)
+        connections.close_all()
+        shutil.rmtree(BROWSER_TEST_DIR, ignore_errors=True)
 
 
 if __name__ == "__main__":

@@ -50,7 +50,8 @@ if DATABASE_URL:
 else:
     if not DEBUG:
         raise RuntimeError("Production requires DATABASE_URL for PostgreSQL.")
-    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
+    browser_test_db = os.environ.get("ARAMAN_BROWSER_TEST_DB", "").strip()
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": browser_test_db or BASE_DIR / "db.sqlite3"}}
 
 LANGUAGE_CODE = "fa"
 TIME_ZONE = "Asia/Tehran"
