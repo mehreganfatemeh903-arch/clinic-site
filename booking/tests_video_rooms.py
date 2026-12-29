@@ -2,10 +2,11 @@ import jwt
 from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from booking.models import Appointment, AuditEvent, Doctor, Slot
-from booking.product_models import PatientProfile
+from booking.models import Appointment, AuditEvent, Doctor, Payment, Slot
+from booking.product_models import ClinicVisit, PatientProfile
 
 VIDEO_SETTINGS = {
     "JITSI_ENABLED": True, "JITSI_DOMAIN": "meet.example.test",
@@ -18,6 +19,7 @@ VIDEO_SETTINGS = {
 @override_settings(**VIDEO_SETTINGS)
 class VideoRoomAuthorizationTests(TestCase):
     def setUp(self):
+        cache.clear()
         User = get_user_model()
         self.patient = User.objects.create_user(username="09120000001", password="Strong-test-password-2026!")
         self.doctor_user = User.objects.create_user(username="doctor-video", password="Strong-test-password-2026!")
@@ -30,6 +32,7 @@ class VideoRoomAuthorizationTests(TestCase):
         self.slot = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(minutes=10))
         self.appointment = Appointment.objects.create(slot=self.slot, patient_name="بیمار ویزیت", phone="09120000001", visit_type="video")
         self.profile = PatientProfile.objects.create(user=self.patient, phone="09120000001", phone_verified_at=timezone.now())
+        self.payment = Payment.objects.create(appointment=self.appointment, mode="full", amount=1000, status="paid")
         self.url = f"/appointments/{self.appointment.pk}/video/"
 
     def decode(self, token):
@@ -55,6 +58,17 @@ class VideoRoomAuthorizationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(self.decode(response.context["meeting"]["token"])["context"]["user"]["moderator"])
         self.assertEqual(response.context["meeting"]["back_url"], "/doctor/")
+
+    def test_unpaid_appointment_cannot_receive_a_meeting_token(self):
+        self.payment.status = "pending"
+        self.payment.save(update_fields=["status"])
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_completed_clinic_visit_cannot_receive_a_meeting_token(self):
+        ClinicVisit.objects.create(appointment=self.appointment, status="completed")
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
 
     def test_unverified_patient_cannot_receive_a_meeting_token(self):
         self.profile.phone_verified_at = None
