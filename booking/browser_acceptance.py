@@ -121,6 +121,9 @@ def run_browser_acceptance(doctor_id, weekday):
             response = page.goto(BASE_URL + "/", wait_until="domcontentloaded", timeout=30000)
             print("Browser step: homepage response received.", flush=True)
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
+            favicon_response = page.request.get(BASE_URL + "/favicon.ico")
+            require(favicon_response.status == 200, "Favicon route did not resolve to the SVG asset.")
+            require("image/svg+xml" in favicon_response.headers.get("content-type", ""), "Favicon response has an unexpected content type.")
             print("Browser step: inspecting rendered smart guide DOM after DOMContentLoaded.", flush=True)
             # External resources can delay the window load event indefinitely in CI.
             # The homepage DOM is already available because goto() waits for DOMContentLoaded.
