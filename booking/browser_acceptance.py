@@ -27,7 +27,8 @@ from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.db import connections
 
-from booking.models import Doctor, DoctorSchedule
+from booking.models import Appointment, Doctor, DoctorSchedule
+from booking.product_models import NotificationOutbox
 
 from playwright.sync_api import sync_playwright
 
@@ -279,6 +280,8 @@ def run_browser_acceptance(doctor_id, weekday):
             page.locator("#next").click()
             page.locator("#stage input").nth(0).fill("Browser Acceptance Patient")
             page.locator("#stage input").nth(1).fill("09120000000")
+            page.locator("#stage input").nth(2).fill("browser.patient@example.test")
+            page.locator("#email-notifications-consent").check()
             page.locator("#privacy-consent").check()
             page.locator("#next").click()
 
@@ -321,6 +324,11 @@ def run_browser_acceptance(doctor_id, weekday):
                 assert_no_horizontal_overflow(page, [320, 390, 768])
             else:
                 page.get_by_text("مدیریت نوبت شما").wait_for()
+
+            booked_appointment = Appointment.objects.get(patient_name="Browser Acceptance Patient", phone="09120000000")
+            require(booked_appointment.email == "browser.patient@example.test", "Optional patient email was not saved.")
+            require(booked_appointment.email_notifications_consent, "Explicit email notification consent was not saved.")
+            require(NotificationOutbox.objects.filter(channel="email", recipient=booked_appointment.email).exists(), "Consented email notification was not queued.")
 
             manage_path = page.locator('a[href^="/appointment/manage/"]').first.get_attribute("href")
             require(bool(manage_path), "Patient appointment-management link was not rendered.")
