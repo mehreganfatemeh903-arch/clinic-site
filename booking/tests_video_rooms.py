@@ -1,3 +1,4 @@
+import json
 import jwt
 from datetime import timedelta
 from django.contrib.auth import get_user_model
@@ -108,6 +109,17 @@ class VideoRoomAuthorizationTests(TestCase):
         self.slot.save(update_fields=["start"])
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    @override_settings(JITSI_ENABLED=False)
+    def test_booking_api_rejects_video_when_jitsi_is_disabled(self):
+        slot = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=2))
+        response = self.client.post("/api/book/", data=json.dumps({
+            "privacy_consent": True, "slot": slot.pk, "visit": "video",
+            "name": "بیمار آزمایشی", "phone": "09120000001",
+        }), content_type="application/json")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["error"], "video_unavailable")
+        self.assertFalse(Appointment.objects.filter(slot=slot).exists())
 
     @override_settings(JITSI_ENABLED=False)
     def test_disabled_integration_fails_closed(self):
