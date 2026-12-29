@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path, include
+from django.views.generic.base import RedirectView
 from booking import views, product_views
 from booking.auth_views import ClinicLoginView
 
@@ -9,6 +10,7 @@ PASSWORD_RESET_TEMPLATES = {
 }
 
 urlpatterns = [
+    path("favicon.ico", RedirectView.as_view(url="/static/booking/favicon.svg", permanent=True), name="favicon"),
     path("healthz/", views.healthz, name="healthz"),
     path("admin/", admin.site.urls),
     path("accounts/login/", ClinicLoginView.as_view(), name="login"),
