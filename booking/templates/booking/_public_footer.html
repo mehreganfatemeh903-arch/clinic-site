@@ -15,7 +15,7 @@
 <p class="footer-config-note">راه‌های ارتباطی رسمی مرکز پس از تکمیل تنظیمات راه‌اندازی نمایش داده می‌شوند.</p>
 {% endif %}
 <p class="footer-contact-action"><a href="/contact/#contact-form-title">ارسال پیام به مرکز <span aria-hidden="true">↙</span></a></p>
-<div class="footer-map">{% if clinic.map_url %}<a href="{{ clinic.map_url }}" target="_blank" rel="noopener noreferrer">نمایش موقعیت روی نقشه ↗</a>{% elif clinic.address %}<span>پیوند نقشه پس از ثبت نشانی مرکز فعال می‌شود.</span>{% endif %}</div>
+{% if clinic.map_url or clinic.address %}<div class="footer-map">{% if clinic.map_url %}<a href="{{ clinic.map_url }}" target="_blank" rel="noopener noreferrer">نمایش موقعیت روی نقشه ↗</a>{% else %}<span>پیوند نقشه پس از ثبت نشانی مرکز فعال می‌شود.</span>{% endif %}</div>{% endif %}
 <h3 class="footer-social-heading">شبکه‌های اجتماعی</h3><ul class="footer-social-list" aria-label="شبکه‌های اجتماعی مرکز">{% for item in clinic.social_links %}<li>{% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.label }}</a>{% else %}<span aria-disabled="true" title="پیوند هنگام راه‌اندازی مرکز تنظیم می‌شود">{{ item.label }}</span>{% endif %}</li>{% endfor %}</ul></section>
 </div><div class="footer-bottom"><span>© {{ brand.name }} — تمامی حقوق محفوظ است.</span><span class="footer-legal-links"><a href="/privacy/">حریم خصوصی</a><a href="/terms/">شرایط استفاده</a><a href="/contact/">تماس</a></span><a class="footer-top" href="#main-content">بازگشت به بالا ↑</a></div>
 </div></footer>

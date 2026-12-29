@@ -265,7 +265,9 @@ class PublicExperienceTests(TestCase):
                 self.assertIn("شبکه‌های اجتماعی", html)
                 for platform in ("اینستاگرام", "تلگرام", "واتساپ", "بله", "سروش", "روبیکا"):
                     self.assertIn(platform, html)
-                self.assertIn("پیوند نقشه پس از ثبت نشانی مرکز فعال می‌شود.", html)
+                self.assertNotIn('<div class="footer-map"></div>', html)
+                if path == "/":
+                    self.assertNotIn("پیوند نقشه پس از ثبت نشانی مرکز فعال می‌شود.", html)
                 if path == "/":
                     self.assertEqual(html.count('<a href="#services">خدمات</a>'), 1)
                     self.assertNotIn('<a href="/services/">خدمات</a>', html)
