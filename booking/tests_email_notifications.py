@@ -19,7 +19,7 @@ class AppointmentEmailNotificationTests(TestCase):
             start=timezone.now() + timedelta(days=2),
         )
 
-    def book(self, **overrides):
+    def book(self, remote_addr="198.51.100.201", **overrides):
         payload = {
             "slot": self.slot.pk,
             "name": "بیمار ایمیل",
@@ -35,6 +35,7 @@ class AppointmentEmailNotificationTests(TestCase):
             reverse("book"),
             data=json.dumps(payload),
             content_type="application/json",
+            REMOTE_ADDR=remote_addr,
         )
 
     def test_booking_queues_email_only_after_explicit_consent(self):
@@ -52,20 +53,20 @@ class AppointmentEmailNotificationTests(TestCase):
         ).exists())
 
     def test_booking_does_not_queue_email_without_explicit_consent(self):
-        response = self.book(email_notifications_consent=False)
+        response = self.book(remote_addr="198.51.100.202", email_notifications_consent=False)
         self.assertEqual(response.status_code, 200)
         appointment = Appointment.objects.get(pk=response.json()["id"])
         self.assertFalse(appointment.email_notifications_consent)
         self.assertFalse(NotificationOutbox.objects.filter(channel="email").exists())
 
     def test_booking_rejects_email_consent_without_email(self):
-        response = self.book(email="", email_notifications_consent=True)
+        response = self.book(remote_addr="198.51.100.203", email="", email_notifications_consent=True)
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "email_required")
         self.assertFalse(Appointment.objects.exists())
 
     def test_booking_rejects_invalid_email(self):
-        response = self.book(email="not-an-email")
+        response = self.book(remote_addr="198.51.100.204", email="not-an-email")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], "invalid")
         self.assertFalse(Appointment.objects.exists())
