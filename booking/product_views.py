@@ -43,7 +43,7 @@ def patient_portal(request):
             "profile": profile,
             "phone_display": f"{profile.phone[:4]}•••{profile.phone[-2:]}",
             "verification_enabled": bool(settings.KAVENEGAR_API_KEY and settings.KAVENEGAR_VERIFY_TEMPLATE),
-            "message": "برای حفاظت از سوابق، ابتدا باید مالکیت شماره تماس را تأیید کنید.",
+            "message": "برای حفاظت از سوابق، شماره تماس باید ابتدا توسط مدیریت مرکز احراز شود یا با کد پیامکی تأیید گردد.",
         }, status=403)
     appointments = Appointment.objects.filter(phone=profile.phone).select_related("slot__doctor", "clinic_visit").prefetch_related("payments").order_by("-slot__start")
     invoices = PatientInvoice.objects.filter(appointment__phone=profile.phone).select_related("appointment", "appointment__slot__doctor").order_by("-created_at")
