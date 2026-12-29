@@ -13,6 +13,7 @@ from .product_models import NotificationOutbox
     PAYMENT_TEST_MODE=True,
     PAYMENT_DEPOSIT_AMOUNT=150000,
     PAYMENT_FULL_AMOUNT=500000,
+    JITSI_ENABLED=True,
 )
 class TestPaymentFlow(TestCase):
     def setUp(self):
