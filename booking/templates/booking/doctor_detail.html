@@ -12,21 +12,11 @@
   <title>{{ doctor.name }} | {{ brand.name }}</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'booking/favicon.svg' %}">
   <link rel="stylesheet" href="{% static 'booking/app.css' %}?v=20261225-doctorprofile1">
+  <link rel="stylesheet" href="{% static 'booking/public-shell.css' %}?v=20261229-footer1">
 </head>
 <body class="public-site">
   <a class="skip-link" href="#main-content">پرش به محتوای اصلی</a>
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="/" aria-label="{{ brand.name }}، صفحه اصلی">
-        <span class="brand-mark" aria-hidden="true">+</span>
-        <span class="brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
-      </a>
-      <nav class="primary-nav" aria-label="مسیر صفحه">
-        <a href="/">خانه</a><a href="/#doctors">پزشکان</a><a href="/#services">خدمات</a><a href="/contact/">تماس</a>
-      </nav>
-      <a class="button button-primary header-cta" href="/?doctor={{ doctor.pk }}#book">دریافت نوبت</a>
-    </div>
-  </header>
+  {% include "booking/_public_header.html" %}
   <main id="main-content" class="container doctor-profile-page">
     <nav aria-label="مسیر راهنما" class="eyebrow"><a href="/">آرامان</a> / <a href="/#doctors">پزشکان</a> / {{ doctor.name }}</nav>
     <section class="doctor-profile-hero" aria-labelledby="doctor-name">
@@ -59,5 +49,6 @@
       </aside>
     </div>
   </main>
+  {% include "booking/_public_footer.html" %}
 </body>
 </html>

@@ -291,3 +291,16 @@ class PublicExperienceTests(TestCase):
         self.assertContains(response, 'href="https://maps.google.com/?q=clinic"')
         self.assertNotContains(response, "javascript:alert(1)")
         self.assertNotContains(response, "http://soroush.example/clinic")
+
+
+    def test_doctor_profile_uses_the_same_public_header_and_footer(self):
+        from booking.models import Doctor
+        doctor = Doctor.objects.create(name="پزشک نمونه پروفایل", specialty="پزشکی عمومی")
+        response = self.client.get(f"/doctors/{doctor.pk}/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('class="footer-grid"', html)
+        self.assertIn('aria-label="منوی اصلی"', html)
+        self.assertIn('href="/?doctor=', html)
+        self.assertIn("شبکه‌های اجتماعی", html)
+        self.assertIn("بازگشت به بالا", html)
