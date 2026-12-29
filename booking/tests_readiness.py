@@ -59,3 +59,18 @@ class AramanReadinessConfigurationTests(SimpleTestCase):
             "debug", "deployment_env", "secret_key", "allowed_hosts",
             "csrf_origins", "payment_test_mode", "smtp",
         }.issubset(blocked))
+
+    def test_command_emits_json_and_strict_mode_fails_closed_without_production_runtime(self):
+        import json
+        from io import StringIO
+        from django.core.management import call_command, CommandError
+
+        output = StringIO()
+        call_command("araman_readiness", as_json=True, stdout=output)
+        report = json.loads(output.getvalue())
+        self.assertFalse(report["ready"])
+        self.assertGreater(report["required_blockers"], 0)
+        self.assertIn("database", {item["key"] for item in report["checks"]})
+
+        with self.assertRaises(CommandError):
+            call_command("araman_readiness", strict=True, stdout=StringIO())
