@@ -45,7 +45,7 @@ $env:PAYMENT_DEPOSIT_AMOUNT = "150000"
 $env:PAYMENT_FULL_AMOUNT = "500000"
 ```
 
-مبالغ به ریال هستند و باید پیش از تحویل با تعرفه تأییدشده کلینیک تنظیم شوند. برای آزمایش Sandbox، از شناسه آزمایشی معتبر و `ZARINPAL_SANDBOX=True` استفاده کنید؛ این حالت نباید در Production فعال بماند.
+مبالغ به ریال هستند و باید پیش از تحویل با تعرفه تأییدشده کلینیک تنظیم شوند. برای آزمایش Sandbox، از شناسه آزمایشی معتبر در محیط امن Staging با `DJANGO_DEBUG=False`، `DEPLOYMENT_ENV=staging` و `ZARINPAL_SANDBOX=True` استفاده کنید. Production فقط با `DEPLOYMENT_ENV=production` و `ZARINPAL_SANDBOX=False` مجاز است.
 
 پس از ثبت نوبت، سامانه درخواست پرداخت را به زرین‌پال می‌فرستد. وضعیت پرداخت فقط پس از تطبیق Authority و تأیید سمت سرور در endpoint بررسی درگاه به «پرداخت‌شده» تغییر می‌کند. callback باید از اینترنت و با HTTPS به برنامه برسد؛ در استقرار پشت reverse proxy، تشخیص HTTPS را مطابق زیرساخت مقصد با `TRUST_PROXY_SSL=True` تنظیم کنید. اگر Merchant ID تنظیم نشده باشد، مسیر پرداخت دستی و وضعیت pending حفظ می‌شود و هیچ پرداخت موفقی جعل نمی‌شود.
 
