@@ -3,7 +3,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from urllib.request import urlopen
+import http.client
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -73,18 +73,27 @@ def wait_for_server(server):
     for _ in range(60):
         if server.poll() is not None:
             raise RuntimeError("Django runserver exited before becoming ready.")
+
+        connection = http.client.HTTPConnection("127.0.0.1", 8765, timeout=2)
         try:
-            with urlopen(BASE_URL + "/", timeout=1) as response:
-                if response.status == 200:
-                    return
-        except Exception:
-            time.sleep(0.5)
+            connection.request("GET", "/")
+            response = connection.getresponse()
+            response.read()
+            if response.status == 200:
+                return
+        except (OSError, http.client.HTTPException):
+            pass
+        finally:
+            connection.close()
+
+        time.sleep(0.5)
+
     raise RuntimeError("Django runserver did not become ready within 30 seconds.")
 
 
 def run_browser_acceptance(doctor_id, weekday):
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
         try:
             page = browser.new_page(viewport={"width": 390, "height": 844})
             page.set_default_timeout(10000)
