@@ -134,6 +134,30 @@ class PatientPhoneOtpTests(TestCase):
         self.assertEqual(send_code.call_count, 3)
         self.assertEqual(PatientPhoneVerificationCode.objects.filter(profile=self.profile).count(), 3)
 
+    def test_otp_is_consumed_after_five_wrong_attempts(self):
+        record = PatientPhoneVerificationCode.objects.create(
+            profile=self.profile,
+            phone=self.profile.phone,
+            code_hash=make_password("123456"),
+            expires_at=timezone.now() + timedelta(minutes=5),
+        )
+        for attempt in range(5):
+            response = self.post_otp({
+                "action": "verify_code",
+                "code": "000000",
+            }, f"198.51.100.{30 + attempt}")
+            self.assertEqual(response.status_code, 400)
+        record.refresh_from_db()
+        self.assertEqual(record.attempts, 5)
+        self.assertIsNotNone(record.consumed_at)
+        response = self.post_otp({
+            "action": "verify_code",
+            "code": "123456",
+        }, "198.51.100.39")
+        self.assertEqual(response.status_code, 400)
+        self.profile.refresh_from_db()
+        self.assertIsNone(self.profile.phone_verified_at)
+
     @override_settings(KAVENEGAR_API_KEY="", KAVENEGAR_VERIFY_TEMPLATE="")
     def test_otp_is_not_claimed_available_without_provider_credentials(self):
         response = self.client.get(self.otp_url())
