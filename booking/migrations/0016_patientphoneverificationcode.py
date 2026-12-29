@@ -13,6 +13,7 @@ class Migration(migrations.Migration):
             name="PatientPhoneVerificationCode",
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("phone", models.CharField(max_length=11)),
                 ("code_hash", models.CharField(max_length=128)),
                 ("expires_at", models.DateTimeField()),
                 ("attempts", models.PositiveSmallIntegerField(default=0)),
