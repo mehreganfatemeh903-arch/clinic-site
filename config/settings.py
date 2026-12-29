@@ -106,7 +106,7 @@ JITSI_JOIN_BEFORE_MINUTES = int(os.environ.get("JITSI_JOIN_BEFORE_MINUTES", "15"
 JITSI_JOIN_AFTER_MINUTES = int(os.environ.get("JITSI_JOIN_AFTER_MINUTES", "60"))
 if JITSI_ENABLED:
     jitsi_url = urlparse("https://" + JITSI_DOMAIN)
-    if not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*", JITSI_DOMAIN) or jitsi_url.hostname != JITSI_DOMAIN or jitsi_url.netloc != JITSI_DOMAIN:
+    if not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+", JITSI_DOMAIN) or jitsi_url.hostname != JITSI_DOMAIN or jitsi_url.netloc != JITSI_DOMAIN:
         raise RuntimeError("JITSI_DOMAIN must be a hostname only, without scheme, path, or port.")
     if not JITSI_APP_ID or len(JITSI_APP_SECRET) < 32:
         raise RuntimeError("Jitsi requires JITSI_APP_ID and a JITSI_APP_SECRET of at least 32 characters.")
