@@ -34,6 +34,8 @@ def patient_portal(request):
     profile = PatientProfile.objects.filter(user=request.user).first()
     if not profile:
         return HttpResponseForbidden("حساب بیمار به پرونده پذیرش متصل نشده است. با پذیرش تماس بگیرید.")
+    if not profile.phone_verified_at:
+        return HttpResponseForbidden("برای حفاظت از سوابق شما، شماره تماس باید ابتدا توسط مدیریت مرکز احراز شود.")
     appointments = Appointment.objects.filter(phone=profile.phone).select_related("slot__doctor", "clinic_visit").prefetch_related("payments").order_by("-slot__start")
     invoices = PatientInvoice.objects.filter(appointment__phone=profile.phone).select_related("appointment", "appointment__slot__doctor").order_by("-created_at")
     refunds = RefundRecord.objects.filter(payment__appointment__phone=profile.phone).select_related("payment")
@@ -405,6 +407,8 @@ def request_refund(request, payment_id):
     profile = None if is_admin else PatientProfile.objects.filter(user=request.user).first()
     if not is_admin and not profile:
         raise PermissionDenied("حساب بیمار به پرونده معتبر متصل نیست.")
+    if not is_admin and not profile.phone_verified_at:
+        raise PermissionDenied("برای ثبت درخواست مالی، ابتدا باید شماره تماس توسط مدیریت مرکز احراز شود.")
     reason = request.POST.get("reason", "").strip()[:1000]
     try:
         amount = int(request.POST.get("amount", "0"))
