@@ -276,10 +276,21 @@ def finance_dashboard(request):
         Appointment.objects.filter(cancelled=False)
         .exclude(invoices__isnull=False)
         .select_related("slot", "slot__doctor")
-        .order_by("-slot__start")[:200]
+        .order_by("-slot__start")
     )
     if report["selected_doctor"]:
         invoiceable_appointments = invoiceable_appointments.filter(slot__doctor_id=report["selected_doctor"])
+    if report["date_from"]:
+        from django.utils.dateparse import parse_date
+        parsed_from = parse_date(report["date_from"])
+        if parsed_from:
+            invoiceable_appointments = invoiceable_appointments.filter(slot__start__date__gte=parsed_from)
+    if report["date_to"]:
+        from django.utils.dateparse import parse_date
+        parsed_to = parse_date(report["date_to"])
+        if parsed_to:
+            invoiceable_appointments = invoiceable_appointments.filter(slot__start__date__lte=parsed_to)
+    invoiceable_appointments = invoiceable_appointments[:200]
     doctor_totals = payment_qs.values("appointment__slot__doctor__name").annotate(
         total=Coalesce(Sum("amount"), 0)
     ).order_by("-total")
