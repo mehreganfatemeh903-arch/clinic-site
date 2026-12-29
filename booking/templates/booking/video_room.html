@@ -12,7 +12,7 @@ body{margin:0;background:#f4f6f5;color:#173b3d;font-family:Vazirmatn,system-ui,s
 .video-notice{padding:12px 16px;background:#fff;border:1px solid #dce5e2;border-radius:12px;margin:12px 0}
 @media(max-width:640px){.video-shell{margin:0;padding:10px}#jitsi-meet{height:78vh;min-height:420px;border-radius:10px}}
 </style></head><body><main class="video-shell">
-<header class="video-head"><div><strong>آرامان | اتاق ویزیت تصویری</strong><p>زمان نوبت: {{ meeting.appointment_time|date:"Y/m/d H:i" }}</p></div><a class="btn" href="{% url 'patient_portal' %}">بازگشت به پنل</a></header>
+<header class="video-head"><div><strong>آرامان | اتاق ویزیت تصویری</strong><p>زمان نوبت: {{ meeting.appointment_time|date:"Y/m/d H:i" }}</p></div><a class="btn" href="{{ meeting.back_url }}">بازگشت به پنل</a></header>
 <p class="video-notice" role="status">این جلسه خصوصی و مختص نوبت شماست. لینک یا کد جلسه را با دیگران به اشتراک نگذارید. از ثبت یا ضبط جلسه بدون رضایت و مجوز قانونی خودداری کنید.</p>
 <div id="jitsi-meet" aria-label="اتاق ویزیت تصویری"></div>
 <p id="video-status" class="video-notice" role="status" aria-live="polite">در حال اتصال امن به سرویس ویزیت تصویری…</p>
