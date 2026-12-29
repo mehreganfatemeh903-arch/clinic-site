@@ -112,15 +112,27 @@ function draw() {
       st.append(el("h3", "\u0633\u0627\u0639\u062a\u200c\u0647\u0627\u06cc \u0622\u0632\u0627\u062f"), t);
     }
   }
-  if (step === 3) [["name", "نام و نام خانوادگی"], ["tel", "شماره موبایل"]].forEach(([k, p]) => {
+  if (step === 3) [["name", "نام و نام خانوادگی"], ["tel", "شماره موبایل"], ["email", "ایمیل (اختیاری)"]].forEach(([k, p]) => {
     const field = el("label", "", "booking-field");
     field.append(el("span", p));
     const i = el("input"); i.placeholder = p; i.value = S[k] || "";
-    i.autocomplete = k === "name" ? "name" : "tel";
+    i.autocomplete = k === "name" ? "name" : k === "tel" ? "tel" : "email";
     if (k === "tel") { i.type = "tel"; i.inputMode = "tel"; }
+    if (k === "email") { i.type = "email"; i.inputMode = "email"; }
     i.setAttribute("aria-label", p); i.oninput = () => { S[k] = i.value; };
     field.append(i); st.append(field);
   });
+  if (step === 3) {
+    const emailConsent = el("label", "", "booking-consent");
+    const emailCheckbox = el("input");
+    emailCheckbox.type = "checkbox";
+    emailCheckbox.id = "email-notifications-consent";
+    emailCheckbox.checked = S.emailNotifications === true;
+    emailCheckbox.setAttribute("aria-label", "رضایت برای دریافت اعلان‌های نوبت از طریق ایمیل");
+    emailCheckbox.onchange = () => { S.emailNotifications = emailCheckbox.checked; };
+    emailConsent.append(emailCheckbox, el("span", "می‌خواهم اعلان‌های مربوط به نوبت را به ایمیل واردشده دریافت کنم."));
+    st.append(emailConsent);
+  }
   if (step === 3) {
     const bookingCard = document.querySelector(".booking-card");
     const testMode = bookingCard?.dataset.paymentTestMode === "true";
@@ -170,11 +182,14 @@ function draw() {
 function submit() {
   if (!S.privacyConsent) { msg("برای ثبت نوبت، پذیرش سیاست حریم خصوصی و شرایط استفاده الزامی است."); return; }
   const tel = en(S.tel || "").trim();
-  if (!S.slot || !(S.name || "").trim() || !/^09\d{9}$/.test(tel)) { msg("\u0646\u0627\u0645\u060c \u0645\u0648\u0628\u0627\u06cc\u0644 \u06f1\u06f1 \u0631\u0642\u0645\u06cc (\u0645\u062b\u0644 \u06f0\u06f9\u06f1\u06f2\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7) \u0648 \u0633\u0627\u0639\u062a \u0631\u0627 \u0628\u0631\u0631\u0633\u06cc \u06a9\u0646\u06cc\u062f."); return; }
+  const email = (S.email || "").trim().toLowerCase();
+  if (!S.slot || !(S.name || "").trim() || !/^09\\d{9}$/.test(tel)) { msg("نام، موبایل ۱۱ رقمی و ساعت را بررسی کنید."); return; }
+  if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) { msg("نشانی ایمیل واردشده معتبر نیست."); return; }
+  if (S.emailNotifications === true && !email) { msg("برای دریافت اعلان ایمیلی، ابتدا نشانی ایمیل را وارد کنید."); return; }
   $("next").disabled = true;
   fetch("/api/book/", { method: "POST", credentials: "same-origin",
     headers: { "Content-Type": "application/json", "X-CSRFToken": cookie("csrftoken") },
-    body: JSON.stringify({ slot: S.slot, name: S.name.trim(), phone: tel, visit: S.type, payment_mode: S.payment_mode || "full", privacy_consent: S.privacyConsent === true }) })
+    body: JSON.stringify({ slot: S.slot, name: S.name.trim(), phone: tel, email, email_notifications_consent: S.emailNotifications === true, visit: S.type, payment_mode: S.payment_mode || "full", privacy_consent: S.privacyConsent === true }) })
     .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
     .then(({ ok, j }) => {
 if (!ok) { msg(j.error === "taken" ? "این ساعت همین حالا رزرو شد؛ ساعت دیگری انتخاب کنید." : j.error === "consent_required" ? "برای ثبت نوبت، پذیرش سیاست حریم خصوصی و شرایط استفاده الزامی است." : j.error === "gateway_unavailable" ? "اتصال به درگاه پرداخت برقرار نشد؛ نوبت ثبت نشد. کمی بعد دوباره تلاش کنید." : "اطلاعات واردشده درست نیست.");
