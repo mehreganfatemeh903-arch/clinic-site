@@ -1,0 +1,21 @@
+{% load static %}
+<footer class="site-footer" aria-labelledby="site-footer-title"><div class="container">
+<div class="footer-grid">
+<section class="footer-column footer-brand-column" aria-labelledby="site-footer-title"><a class="brand footer-brand" href="/" aria-label="{{ brand.name }}، صفحه اصلی"><span class="brand-mark" aria-hidden="true">{% if brand.logo %}<img src="{% static brand.logo %}" alt="">{% else %}<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M9 36 21.4 10.8c1.1-2.2 4.1-2.2 5.2 0L39 36M16 25.5h16M20.5 35.5c.7-4 2-6 3.5-6s2.8 2 3.5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="24" cy="16" r="2.2" fill="currentColor"/></svg>{% endif %}</span><span class="brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span></a><h2 id="site-footer-title" class="footer-heading">درباره {{ brand.name }}</h2><p class="footer-description">{{ clinic.footer_description }}</p><span class="footer-signature">CARE, WITH CLARITY.</span></section>
+<nav class="footer-column" aria-label="دسترسی سریع"><h2 class="footer-heading">دسترسی سریع</h2><ul class="footer-link-list"><li><a href="/">صفحه اصلی</a></li><li><a href="/services/">خدمات و تخصص‌ها</a></li><li><a href="/#doctors">پزشکان</a></li><li><a href="/#book">دریافت نوبت</a></li><li><a href="/about/">درباره مرکز</a></li><li><a href="/contact/">تماس با ما</a></li></ul></nav>
+<nav class="footer-column" aria-label="راهنمای مراجعه‌کنندگان"><h2 class="footer-heading">راهنمای مراجعه‌کنندگان</h2><ul class="footer-link-list"><li><a href="/#how-it-works">مراحل دریافت نوبت</a></li><li><a href="/#faq">پرسش‌های رایج</a></li><li><a href="/privacy/">حریم خصوصی</a></li><li><a href="/terms/">شرایط استفاده</a></li><li><a href="/accounts/login/">ورود به حساب</a></li></ul></nav>
+<section class="footer-column footer-contact-column" aria-labelledby="footer-contact-title"><h2 id="footer-contact-title" class="footer-heading">اطلاعات و راه‌های ارتباطی</h2>{% if clinic.phone or clinic.email or clinic.address or clinic.working_hours %}
+<ul class="footer-contact-list">
+{% if clinic.phone %}<li><span class="footer-contact-icon" aria-hidden="true">☎</span><span><small>تلفن تماس</small><a href="tel:{{ clinic.phone_uri }}" dir="ltr">{{ clinic.phone }}</a></span></li>{% endif %}
+{% if clinic.email %}<li><span class="footer-contact-icon" aria-hidden="true">✉</span><span><small>پست الکترونیکی</small><a href="mailto:{{ clinic.email }}">{{ clinic.email }}</a></span></li>{% endif %}
+{% if clinic.address %}<li><span class="footer-contact-icon" aria-hidden="true">⌖</span><span><small>نشانی</small><strong>{{ clinic.address }}</strong></span></li>{% endif %}
+{% if clinic.working_hours %}<li><span class="footer-contact-icon" aria-hidden="true">◷</span><span><small>ساعات کاری</small><strong>{{ clinic.working_hours }}</strong></span></li>{% endif %}
+</ul>
+{% else %}
+<p class="footer-config-note">راه‌های ارتباطی رسمی مرکز پس از تکمیل تنظیمات راه‌اندازی نمایش داده می‌شوند.</p>
+{% endif %}
+<p class="footer-contact-action"><a href="/contact/#contact-form-title">ارسال پیام به مرکز <span aria-hidden="true">↙</span></a></p>
+{% if clinic.map_url or clinic.address %}<div class="footer-map">{% if clinic.map_url %}<a href="{{ clinic.map_url }}" target="_blank" rel="noopener noreferrer">نمایش موقعیت روی نقشه ↗</a>{% else %}<span>پیوند نقشه پس از ثبت نشانی مرکز فعال می‌شود.</span>{% endif %}</div>{% endif %}
+<h3 class="footer-social-heading">شبکه‌های اجتماعی</h3><ul class="footer-social-list" aria-label="شبکه‌های اجتماعی مرکز">{% for item in clinic.social_links %}<li>{% if item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.label }}</a>{% else %}<span aria-disabled="true" title="پیوند هنگام راه‌اندازی مرکز تنظیم می‌شود">{{ item.label }}</span>{% endif %}</li>{% endfor %}</ul></section>
+</div><div class="footer-bottom"><span>© {{ brand.name }} — تمامی حقوق محفوظ است.</span><span class="footer-legal-links"><a href="/privacy/">حریم خصوصی</a><a href="/terms/">شرایط استفاده</a><a href="/contact/">تماس</a></span><a class="footer-top" href="#main-content">بازگشت به بالا ↑</a></div>
+</div></footer>

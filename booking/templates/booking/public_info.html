@@ -1,0 +1,155 @@
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl" style="--brand-900: {{ brand.primary }}; --sand-500: {{ brand.accent }}; --accent-2: {{ brand.secondary_accent }}; --font-sans: {{ brand.font_family }};">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="{{ brand.primary }}">
+  <meta name="description" content="{{ heading }} — {{ brand.name }}">
+  <meta name="robots" content="noindex,follow">
+  <title>{{ page_title }} | {{ brand.name }}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'booking/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'booking/app.css' %}?v=20261225-infopages2">
+  <link rel="stylesheet" href="{% static 'booking/public-shell.css' %}?v=20261229-footer1">
+</head>
+<body class="public-site info-site">
+  <a class="skip-link" href="#main-content">پرش به محتوای اصلی</a>
+  {% include "booking/_public_header.html" %}
+
+  <main id="main-content">
+    <section class="info-hero">
+      <div class="container info-hero-inner">
+        <nav class="info-breadcrumb" aria-label="مسیر صفحه"><a href="/">خانه</a><span aria-hidden="true">/</span><span>{{ page_title }}</span></nav>
+        <span class="eyebrow eyebrow-light"><span class="eyebrow-mark"></span> ARAMAN / {{ page_key|upper }}</span>
+        <h1>{{ heading }}</h1>
+        <p>{{ body }}</p>
+        {% if page_key == "services" %}<a class="button button-accent" href="/#book">مشاهده زمان‌های رزرو <span aria-hidden="true">↙</span></a>{% elif page_key == "contact" %}<a class="button button-accent" href="/#book">رفتن به نوبت‌دهی <span aria-hidden="true">↙</span></a>{% endif %}
+      </div>
+    </section>
+
+    <section class="section info-content-section">
+      <div class="container">
+        {% if page_key == "services" %}
+          <div class="section-heading"><span class="eyebrow">CLINIC SERVICES / خدمات قابل ارائه</span><h2>فهرست خدمات تأییدشده</h2><p>این فهرست از خدماتی ساخته می‌شود که مدیریت مرکز ثبت و برای نمایش عمومی منتشر کرده است.</p></div>
+          {% if services %}
+            <div class="info-feature-grid">
+              {% for service in services %}
+                <article class="info-feature-card">
+                  <span>{{ forloop.counter|stringformat:"02d" }}</span>
+                  <h2>{{ service.name }}</h2>
+                  <p>{{ service.short_description }}</p>
+                  {% if service.description %}<p>{{ service.description }}</p>{% endif %}
+                  {% if service.duration_minutes %}<p><strong>مدت تقریبی:</strong> {{ service.duration_minutes }} دقیقه</p>{% endif %}
+                  {% if service.price_amount %}<p><strong>تعرفه ثبت‌شده:</strong> {{ service.price_amount }} ریال</p>{% elif service.price_note %}<p><strong>تعرفه:</strong> {{ service.price_note }}</p>{% else %}<p>تعرفه هنگام هماهنگی با مرکز اعلام می‌شود.</p>{% endif %}
+                  {% with assigned_doctors=service.doctors.all %}
+                    {% if assigned_doctors %}
+                      <p><strong>پزشکان مرتبط:</strong></p>
+                      <ul>
+                        {% for doctor in assigned_doctors %}
+                          {% if doctor.is_active %}<li><a href="{% url 'doctor_detail' doctor.pk %}">{{ doctor.name }}</a></li>{% endif %}
+                        {% endfor %}
+                      </ul>
+                    {% endif %}
+                  {% endwith %}
+                  <a href="/#book">مشاهده زمان‌های رزرو <span aria-hidden="true">←</span></a>
+                </article>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="info-empty"><strong>هنوز خدمتی برای انتشار ثبت نشده است.</strong><p>مدیریت مرکز می‌تواند از پنل مدیریت، خدمات، توضیحات، تعرفه، مدت و پزشکان مرتبط را ثبت و پس از تأیید منتشر کند.</p></div>
+          {% endif %}
+          {% if service_doctors %}
+            <div class="section-heading"><span class="eyebrow">REGISTERED SPECIALTIES / تخصص‌های ثبت‌شده</span><h2>پزشکان فعال</h2><p>فهرست پزشکان از اطلاعات ثبت‌شده سامانه نمایش داده می‌شود.</p></div>
+            <div class="info-doctor-grid">
+              {% for doctor in service_doctors %}
+                <article class="info-doctor-card">
+                  <span class="info-card-index">{{ forloop.counter|stringformat:"02d" }}</span>
+                  <div><h3>{{ doctor.name }}</h3><p>{{ doctor.specialty }}</p></div>
+                  <a href="{% url 'doctor_detail' doctor.pk %}" aria-label="مشاهده صفحه {{ doctor.name }}">مشاهده پزشک <span aria-hidden="true">←</span></a>
+                </article>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% elif page_key == "contact" %}
+          <div class="section-heading"><span class="eyebrow">CONTACT DETAILS / راه‌های ارتباطی</span><h2>راه‌های ارتباط رسمی</h2><p>برای حفظ دقت اطلاعات، فقط راه‌های ارتباطی ثبت‌شده در تنظیمات مرکز نمایش داده می‌شوند.</p></div>
+          <div class="info-contact-grid">
+            {% if clinic.phone %}<article class="info-contact-card"><span class="info-contact-icon" aria-hidden="true">☎</span><div><span>تلفن مرکز</span><a href="tel:{{ clinic.phone_uri }}" dir="ltr">{{ clinic.phone }}</a></div></article>{% endif %}
+            {% if clinic.email %}<article class="info-contact-card"><span class="info-contact-icon" aria-hidden="true">✉</span><div><span>پست الکترونیکی</span><a href="mailto:{{ clinic.email }}">{{ clinic.email }}</a></div></article>{% endif %}
+            {% if clinic.address %}<article class="info-contact-card"><span class="info-contact-icon" aria-hidden="true">⌖</span><div><span>نشانی مرکز</span><strong>{{ clinic.address }}</strong></div></article>{% endif %}
+            {% if clinic.working_hours %}<article class="info-contact-card"><span class="info-contact-icon" aria-hidden="true">◷</span><div><span>ساعات پاسخ‌گویی</span><strong>{{ clinic.working_hours }}</strong></div></article>{% endif %}
+          </div>
+          {% if inquiry_saved %}
+            <div class="contact-success" role="status" aria-live="polite">
+              <span aria-hidden="true">✓</span>
+              <div><strong>پیام شما ثبت شد.</strong><p>درخواست در صندوق پیگیری مدیریت ذخیره شد. ثبت پیام به معنی ارسال ایمیل یا پیامک نیست.</p></div>
+            </div>
+          {% endif %}
+          {% if contact_form %}
+            <section class="contact-inquiry-panel" aria-labelledby="contact-form-title">
+              <div class="contact-inquiry-heading">
+                <span class="eyebrow">SECURE MESSAGE / پیام مستقیم</span>
+                <h2 id="contact-form-title">پیام خود را برای مرکز بفرستید</h2>
+                <p>برای پیگیری، دست‌کم یکی از راه‌های تماس را وارد کنید. پیام شما فقط در پنل مدیریت قابل مشاهده است.</p>
+              </div>
+              <form class="contact-inquiry-form" method="post" action="/contact/" novalidate>
+                {% csrf_token %}
+                <div class="contact-honeypot" aria-hidden="true">{{ contact_form.website }}</div>
+                <div class="contact-form-grid">
+                  <div class="contact-field">
+                    <label for="{{ contact_form.full_name.id_for_label }}">نام و نام خانوادگی</label>
+                    {{ contact_form.full_name }}
+                    {% for error in contact_form.full_name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                  </div>
+                  <div class="contact-field">
+                    <label for="{{ contact_form.phone.id_for_label }}">شماره همراه <span>(حداقل یکی از شماره همراه یا ایمیل الزامی است)</span></label>
+                    {{ contact_form.phone }}
+                    {% for error in contact_form.phone.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                  </div>
+                  <div class="contact-field contact-field-wide">
+                    <label for="{{ contact_form.email.id_for_label }}">ایمیل <span>(حداقل یکی از شماره همراه یا ایمیل الزامی است)</span></label>
+                    {{ contact_form.email }}
+                    {% for error in contact_form.email.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                  </div>
+                  <div class="contact-field contact-field-wide">
+                    <label for="{{ contact_form.message.id_for_label }}">متن پیام</label>
+                    {{ contact_form.message }}
+                    {% for error in contact_form.message.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                  </div>
+                </div>
+                {% for error in contact_form.non_field_errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+                <label class="contact-consent">{{ contact_form.consent }} <span>با ذخیره و پیگیری پیام خود موافقم. <a href="/privacy/">سیاست حریم خصوصی</a></span></label>
+                {% for error in contact_form.consent.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                <button class="button button-primary contact-submit" type="submit">ثبت امن پیام <span aria-hidden="true">↙</span></button>
+              </form>
+            </section>
+          {% endif %}
+          {% if not clinic.phone and not clinic.email and not clinic.address and not clinic.working_hours %}<div class="info-empty"><strong>اطلاعات تماس هنوز ثبت نشده است.</strong><p>مدیریت مرکز باید شماره تماس، نشانی و ساعات پاسخ‌گویی تأییدشده را در تنظیمات محیطی وارد کند.</p></div>{% endif %}
+        {% elif page_key == "about" %}
+          <div class="info-feature-grid">
+            <article class="info-feature-card"><span>01</span><h2>نوبت‌دهی روشن</h2><p>مشاهده پزشکان فعال و انتخاب زمان از ظرفیت ثبت‌شده سامانه.</p></article>
+            <article class="info-feature-card"><span>02</span><h2>پیگیری قابل دسترس</h2><p>دسترسی به جزئیات نوبت از طریق پیوند خصوصی مدیریت نوبت.</p></article>
+            <article class="info-feature-card"><span>03</span><h2>فرایند منظم</h2><p>هماهنگی میان ثبت نوبت، پذیرش و فضای کاری کارکنان بر اساس سطح دسترسی.</p></article>
+          </div>
+        {% elif page_key == "privacy" %}
+          <div class="info-feature-grid">
+            <article class="info-feature-card"><span>01</span><h2>داده‌های نوبت</h2><p>اطلاعات لازم برای ثبت، پیگیری و مدیریت نوبت در سامانه نگهداری می‌شود.</p></article>
+            <article class="info-feature-card"><span>02</span><h2>دسترسی نقش‌محور</h2><p>فضای بیمار، پزشک، پذیرش و مدیریت با سطح دسترسی جداگانه ارائه می‌شود.</p></article>
+            <article class="info-feature-card"><span>03</span><h2>پیوند خصوصی</h2><p>پیوند مدیریت نوبت نقش کلید دسترسی دارد؛ آن را محرمانه نگه دارید.</p></article>
+          </div>
+        {% elif page_key == "terms" %}
+          <div class="info-feature-grid">
+            <article class="info-feature-card"><span>01</span><h2>ثبت درخواست</h2><p>ثبت درخواست تنها پس از بررسی ظرفیت و پذیرش سیاست حریم خصوصی انجام می‌شود.</p></article>
+            <article class="info-feature-card"><span>02</span><h2>وضعیت پرداخت</h2><p>تا زمان تأیید درگاه واقعی یا ثبت تأیید دستی، پرداخت موفق تلقی نمی‌شود.</p></article>
+            <article class="info-feature-card"><span>03</span><h2>حدود سامانه</h2><p>سامانه ابزار تشخیص، تجویز یا خدمات فوریت پزشکی نیست.</p></article>
+          </div>
+        {% endif %}
+        <div class="info-notice" role="note"><span aria-hidden="true">i</span><p>{{ notice }}</p></div>
+      </div>
+    </section>
+    <section class="info-cta">
+      <div class="container info-cta-inner"><div><span class="eyebrow eyebrow-light">NEXT STEP / گام بعدی</span><h2>برای انتخاب زمان مناسب آماده‌اید؟</h2><p>پزشک و ظرفیت ثبت‌شده را ببینید و درخواست نوبت خود را آغاز کنید.</p></div><a class="button button-accent" href="/#book">شروع نوبت‌دهی <span aria-hidden="true">↙</span></a></div>
+    </section>
+  </main>
+  {% include "booking/_public_footer.html" %}
+</body>
+</html>
