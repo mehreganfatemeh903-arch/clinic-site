@@ -300,6 +300,7 @@ class PublicExperienceTests(TestCase):
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
         self.assertIn('class="footer-grid"', html)
+        self.assertIn('class="public-site info-site"', html)
         self.assertIn('aria-label="منوی اصلی"', html)
         self.assertIn('href="/?doctor=', html)
         self.assertIn("شبکه‌های اجتماعی", html)
