@@ -765,6 +765,9 @@ def appointment_text_chat(request, appointment_id):
     )
     if not Payment.objects.filter(appointment=appointment, status="paid").exists():
         return HttpResponseForbidden("گفت‌وگوی متنی فقط پس از تأیید پرداخت فعال می‌شود.")
+    visit = getattr(appointment, "clinic_visit", None)
+    if visit and visit.status in {"completed", "cancelled"}:
+        return HttpResponseForbidden("گفت‌وگوی این مراجعه بسته شده است.")
 
     role = _role(request.user)
     profile = PatientProfile.objects.filter(user=request.user).first() if role is None else None
@@ -792,14 +795,15 @@ def appointment_text_chat(request, appointment_id):
                 count = cache.incr(key)
                 if count > 20:
                     return HttpResponse("محدودیت ارسال پیام فعال است؛ کمی بعد دوباره تلاش کنید.", status=429)
+        except Exception:
+            return HttpResponse("سامانه محدودیت ارسال موقتاً در دسترس نیست؛ ارسال پیام متوقف شد.", status=503)
+        with transaction.atomic():
             AppointmentMessage.objects.create(appointment=appointment, sender=request.user, body=body)
             AuditEvent.objects.create(
                 action="chat_message_sent", appointment=appointment,
                 actor_label=request.user.get_username()[:100],
                 details={"role": participant_role, "message_length": len(body)},
             )
-        except Exception:
-            return HttpResponse("ارسال پیام موقتاً در دسترس نیست؛ دوباره تلاش کنید.", status=503)
         return redirect("appointment_text_chat", appointment_id=appointment.pk)
 
     messages = AppointmentMessage.objects.filter(appointment=appointment).select_related("sender")[:200]
