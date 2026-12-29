@@ -3,7 +3,8 @@
 const $ = (i) => document.getElementById(i);
 const S = {}; let step = 0, filter = "ALL", docs = [], slots = [], slotRequest = 0;
 const TITLES = ["\u0627\u0646\u062a\u062e\u0627\u0628 \u067e\u0632\u0634\u06a9", "\u0627\u0646\u062a\u062e\u0627\u0628 \u0634\u06cc\u0648\u0647 \u0648\u06cc\u0632\u06cc\u062a", "\u0627\u0646\u062a\u062e\u0627\u0628 \u0631\u0648\u0632 \u0648 \u0633\u0627\u0639\u062a", "\u0645\u0634\u062e\u0635\u0627\u062a \u0628\u06cc\u0645\u0627\u0631"];
-const TYPES = [["inperson", "\u0648\u06cc\u0632\u06cc\u062a \u062d\u0636\u0648\u0631\u06cc"], ["video", "\u062f\u0631\u062e\u0648\u0627\u0633\u062a \u0645\u0634\u0627\u0648\u0631\u0647 \u062a\u0635\u0648\u06cc\u0631\u06cc"], ["text", "\u062f\u0631\u062e\u0648\u0627\u0633\u062a \u0645\u0634\u0627\u0648\u0631\u0647 \u0645\u062a\u0646\u06cc"]];
+const videoEnabled = document.body.dataset.videoEnabled === "true";
+const TYPES = [["inperson", "ویزیت حضوری"], ...(videoEnabled ? [["video", "درخواست مشاوره تصویری"]] : []), ["text", "درخواست مشاوره متنی"]];
 const initials = (name) => String(name || "").trim().slice(0, 1) || "پ";
 const el = (t, x, c) => { const e = document.createElement(t); e.textContent = x || ""; e.className = c || ""; return e; };
 const opt = (x, on, fn, c) => { const b = el("button", x, (c || "") + (on ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", String(!!on)); b.onclick = fn; return b; };
@@ -99,7 +100,7 @@ function draw() {
     const r = el("div", "", "row");
     TYPES.forEach((t) => r.append(opt(t[1], S.type === t[0], () => pick("type", t[0]))));
     st.append(r);
-    st.append(el("p", "\u062f\u0631\u062e\u0648\u0627\u0633\u062a\u200c\u0647\u0627\u06cc \u0645\u0634\u0627\u0648\u0631\u0647 \u062a\u0635\u0648\u06cc\u0631\u06cc \u0648 \u0645\u062a\u0646\u06cc \u067e\u0633 \u0627\u0632 \u062b\u0628\u062a \u062a\u0648\u0633\u0637 \u067e\u0630\u06cc\u0631\u0634 \u0647\u0645\u0627\u0647\u0646\u06af \u0645\u06cc\u200c\u0634\u0648\u0646\u062f\u061b \u062a\u0645\u0627\u0633 \u06cc\u0627 \u06af\u0641\u062a\u200c\u0648\u06af\u0648 \u062f\u0631 \u062e\u0648\u062f \u0633\u0627\u06cc\u062a \u0627\u0646\u062c\u0627\u0645 \u0646\u0645\u06cc\u200c\u0634\u0648\u062f.", "booking-service-note"));
+    st.append(el("p", videoEnabled ? "اتاق تصویری پس از تأیید پرداخت و ورود امن بیمار/پزشک در دسترس است؛ گفت‌وگوی متنی خارج از سامانه هماهنگ می‌شود." : "درخواست تصویری و متنی پس از ثبت توسط پذیرش هماهنگ می‌شود؛ اتاق تصویری هنوز فعال نیست و گفت‌وگو داخل سایت انجام نمی‌شود.", "booking-service-note"));
   }
   if (step === 2) {
     if (!slots.length) st.append(el("p", "\u0641\u0639\u0644\u0627\u064b \u0632\u0645\u0627\u0646 \u0622\u0632\u0627\u062f\u06cc \u0628\u0631\u0627\u06cc \u0627\u06cc\u0646 \u067e\u0632\u0634\u06a9 \u0646\u06cc\u0633\u062a."));
@@ -192,7 +193,7 @@ function submit() {
     body: JSON.stringify({ slot: S.slot, name: S.name.trim(), phone: tel, email, email_notifications_consent: S.emailNotifications === true, visit: S.type, payment_mode: S.payment_mode || "full", privacy_consent: S.privacyConsent === true }) })
     .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
     .then(({ ok, j }) => {
-if (!ok) { msg(j.error === "taken" ? "این ساعت همین حالا رزرو شد؛ ساعت دیگری انتخاب کنید." : j.error === "consent_required" ? "برای ثبت نوبت، پذیرش سیاست حریم خصوصی و شرایط استفاده الزامی است." : j.error === "gateway_unavailable" ? "اتصال به درگاه پرداخت برقرار نشد؛ نوبت ثبت نشد. کمی بعد دوباره تلاش کنید." : "اطلاعات واردشده درست نیست.");
+if (!ok) { msg(j.error === "taken" ? "این ساعت همین حالا رزرو شد؛ ساعت دیگری انتخاب کنید." : j.error === "video_unavailable" ? "ویزیت تصویری برای این مرکز فعال نشده است." : j.error === "consent_required" ? "برای ثبت نوبت، پذیرش سیاست حریم خصوصی و شرایط استفاده الزامی است." : j.error === "gateway_unavailable" ? "اتصال به درگاه پرداخت برقرار نشد؛ نوبت ثبت نشد. کمی بعد دوباره تلاش کنید." : "اطلاعات واردشده درست نیست.");
         if (j.error === "taken") { delete S.slot; delete S.time; step = 2; return loadSlots().then(draw); } return; }
       if (!j.checkout_url) {
         msg("نوبت شما ثبت شد. پرداخت آنلاین در این نسخه فعال نیست؛ وضعیت نوبت از صفحه پیگیری قابل مشاهده است.");
