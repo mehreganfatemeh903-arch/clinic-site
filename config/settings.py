@@ -157,6 +157,8 @@ if not DEBUG:
         raise RuntimeError("Production requires the SMTP email backend; console email is development-only.")
     if not EMAIL_HOST or not DEFAULT_FROM_EMAIL or DEFAULT_FROM_EMAIL.endswith(".invalid"):
         raise RuntimeError("Production SMTP requires a real EMAIL_HOST and DEFAULT_FROM_EMAIL.")
+    if not EMAIL_USE_TLS and not EMAIL_USE_SSL:
+        raise RuntimeError("Production SMTP must use TLS or SSL; unencrypted email transport is forbidden.")
     if bool(EMAIL_HOST_USER) != bool(EMAIL_HOST_PASSWORD):
         raise RuntimeError("Configure both EMAIL_HOST_USER and EMAIL_HOST_PASSWORD, or neither.")
 
