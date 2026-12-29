@@ -353,7 +353,22 @@ def run_browser_acceptance(doctor_id, weekday):
             page.locator("#slot-minutes").fill("30")
             page.get_by_role("button", name="ثبت برنامه هفتگی").click()
             page.get_by_text("برنامه هفتگی پزشک با موفقیت ثبت شد.").wait_for()
-            print("Browser acceptance passed: responsive layouts, mobile navigation, theme, booking, private follow-up, reception login, and schedule creation.")
+
+            # Verify the public booking flow fails closed when the clinic has no active doctors.
+            Doctor.objects.update(is_active=False)
+            page.goto(BASE_URL + "/", wait_until="domcontentloaded")
+            page.wait_for_function("""() => {
+                const stage = document.querySelector("#stage");
+                return document.querySelector("#next")?.disabled
+                    && document.querySelector("#fast")?.disabled
+                    && stage?.innerText.includes("هنوز پزشک فعالی برای رزرو ثبت نشده است");
+            }""", timeout=12000)
+            require("پزشکی با این مشخصات پیدا نشد" in page.locator("#doctor-showcase").inner_text(),
+                    "Empty doctor showcase did not show its safe empty state.")
+            require(page.locator("#next").is_disabled(), "Booking continued with no active doctors.")
+            require(page.locator("#fast").is_disabled(), "Fast booking remained available with no active doctors.")
+            print("Browser step: empty-clinic booking safely disabled with an explicit explanation.", flush=True)
+            print("Browser acceptance passed: responsive layouts, mobile navigation, theme, booking, private follow-up, reception login, schedule creation, and empty-clinic booking guard.")
         except Exception as exc:
             artifact_dir = ROOT / "artifacts"
             artifact_dir.mkdir(exist_ok=True)
