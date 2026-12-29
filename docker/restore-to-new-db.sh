@@ -16,7 +16,7 @@ fi
 
 RESTORE_DB="araman_restore_$(date -u +%Y%m%d%H%M%S)"
 
-docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T db \
+ENV_FILE_PATH="$ENV_FILE" docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T db \
     sh -c 'createdb -U "$POSTGRES_USER" "$1"' sh "$RESTORE_DB"
 
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T db \
