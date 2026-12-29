@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path, include
 from django.views.generic.base import RedirectView
-from booking import views, product_views
+from booking import views, product_views, video_rooms
 from booking.auth_views import ClinicLoginView
 
 PASSWORD_RESET_TEMPLATES = {
@@ -44,6 +44,7 @@ urlpatterns = [
     path("staff/", views.staff_dashboard, name="staff_dashboard"),
     path("staff/queue/", product_views.reception_queue, name="reception_queue"),
     path("doctor/", product_views.doctor_workspace, name="doctor_workspace"),
+    path("appointments/<int:appointment_id>/video/", video_rooms.video_room, name="video_room"),
     path("patient/", product_views.patient_portal, name="patient_portal"),
     path("patient/verify-phone/", product_views.patient_phone_verification, name="patient_phone_verification"),
     path("finance/", product_views.finance_dashboard, name="finance_dashboard"),
