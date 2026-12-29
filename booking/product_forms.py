@@ -98,7 +98,11 @@ class PatientRegistrationForm(forms.Form):
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         from django.contrib.auth import get_user_model
-        if get_user_model().objects.filter(email__iexact=email).exists():
+        from .product_models import PatientProfile
+        if (
+            get_user_model().objects.filter(email__iexact=email).exists()
+            or PatientProfile.objects.filter(email__iexact=email).exists()
+        ):
             raise forms.ValidationError("این ایمیل قبلاً برای حسابی ثبت شده است.")
         return email
 
