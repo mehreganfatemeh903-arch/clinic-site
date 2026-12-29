@@ -79,15 +79,19 @@ function draw() {
   $("bar").replaceChildren(...[0, 1, 2, 3].map((i) => { const part = el("span", "", i <= step ? "done" : ""); part.setAttribute("aria-hidden", "true"); part.title = TITLES[i]; return part; }));
   const st = $("stage"); st.replaceChildren(el("h3", TITLES[step]));
   if (step === 0) {
-    const g = el("div", "", "grid");
-    docs.filter((d) => filter === "ALL" || d.specialty === filter).forEach((d) => {
-      const b = opt("", S.doc === d.id, () => pickDoc(d.id), "doc");
-      b.setAttribute("aria-pressed", String(S.doc === d.id));
-      const avatar = el("div", initials(d.name), "av");
-      const copy = el("span", "", "doc-copy");
-      copy.append(el("b", d.name), el("small", d.specialty));
-      b.append(avatar, copy); g.append(b); });
-    st.append(g);
+    if (!docs.length) {
+      st.append(el("p", "هنوز پزشک فعالی برای رزرو ثبت نشده است. پس از ثبت پزشک و زمان‌های قابل رزرو، امکان ادامه نوبت‌دهی فعال می‌شود.", "empty-state"));
+    } else {
+      const g = el("div", "", "grid");
+      docs.filter((d) => filter === "ALL" || d.specialty === filter).forEach((d) => {
+        const b = opt("", S.doc === d.id, () => pickDoc(d.id), "doc");
+        b.setAttribute("aria-pressed", String(S.doc === d.id));
+        const avatar = el("div", initials(d.name), "av");
+        const copy = el("span", "", "doc-copy");
+        copy.append(el("b", d.name), el("small", d.specialty));
+        b.append(avatar, copy); g.append(b); });
+      st.append(g);
+    }
   }
   if (step === 1) {
     const selectedDoctor = docById(S.doc);
@@ -155,6 +159,8 @@ function draw() {
   $("sum").replaceChildren(...[["\u067e\u0632\u0634\u06a9", d && d.name], ["\u0646\u0648\u0639", ty && ty[1]], ["\u0631\u0648\u0632", S.day && dayLabel(S.day)], ["\u0633\u0627\u0639\u062a", S.time && fa(S.time)]]
     .map(([n, v]) => { const line = el("p"); line.append(el("span", n), el("strong", v || "\u2014")); return line; }));
   $("back").disabled = step === 0; $("next").textContent = step === 3 ? "\u062b\u0628\u062a \u0646\u0648\u0628\u062a" : "\u0627\u062f\u0627\u0645\u0647";
+  $("next").disabled = docs.length === 0;
+  $("fast").disabled = docs.length === 0;
 }
 function submit() {
   if (!S.privacyConsent) { msg("برای ثبت نوبت، پذیرش سیاست حریم خصوصی و شرایط استفاده الزامی است."); return; }
@@ -181,12 +187,14 @@ if (!ok) { msg(j.error === "taken" ? "این ساعت همین حالا رزرو
 
 $("back").onclick = () => { step--; msg(""); draw(); };
 $("next").onclick = () => {
+  if (!docs.length) { msg("تا زمانی که پزشک فعالی ثبت نشده باشد، امکان ادامه رزرو وجود ندارد."); return; }
   if (step === 3) { submit(); return; }
   const ok = [S.doc, S.type, S.slot][step];
   if (!ok) { msg("\u0644\u0637\u0641\u0627\u064b \u0627\u06cc\u0646 \u0645\u0631\u062d\u0644\u0647 \u0631\u0627 \u06a9\u0627\u0645\u0644 \u06a9\u0646\u06cc\u062f."); return; }
   step++; msg(""); draw();
 };
 $("fast").onclick = () => {
+  if (!docs.length) { msg("در حال حاضر پزشک فعالی برای بررسی زمان آزاد وجود ندارد."); return; }
   const list = docs.filter((d) => filter === "ALL" || d.specialty === filter);
   Promise.all(list.map((d) => getJSON("/api/slots/?doctor=" + d.id).then((r) => ({ d, s: r.slots[0] })))).then((res) => {
     let best = null;
