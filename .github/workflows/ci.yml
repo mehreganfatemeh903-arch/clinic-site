@@ -40,8 +40,12 @@ jobs:
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py collectstatic --noinput
       - run: python manage.py test
+      - name: Validate deployment shell scripts
+        run: for file in docker/*.sh; do sh -n "$file"; done
       - name: Validate production Compose configuration
         run: ENV_FILE_PATH=.env.production.example docker compose --env-file .env.production.example config --quiet
+      - name: Validate staging Compose configuration
+        run: ENV_FILE_PATH=.env.staging.example docker compose --env-file .env.staging.example -p araman-staging config --quiet
       - name: Build production container image
         run: docker build --tag araman-ci .
       - run: timeout 5m python booking/browser_acceptance.py
