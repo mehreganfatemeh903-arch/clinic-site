@@ -27,6 +27,7 @@ class PatientPhoneVerificationCode(models.Model):
     profile = models.ForeignKey(
         PatientProfile, on_delete=models.CASCADE, related_name="verification_codes"
     )
+    phone = models.CharField(max_length=11)
     code_hash = models.CharField(max_length=128)
     expires_at = models.DateTimeField()
     attempts = models.PositiveSmallIntegerField(default=0)
