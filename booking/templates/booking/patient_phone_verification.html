@@ -1,0 +1,41 @@
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>تأیید شماره تماس | آرامان</title>
+  <link rel="stylesheet" href="{% static 'booking/app.css' %}">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">پرش به محتوای اصلی</a>
+  <main class="w staff-shell" id="main-content">
+    <section class="card">
+      <span class="eyebrow">PATIENT SECURITY / امنیت حساب بیمار</span>
+      <h1>تأیید شماره تماس</h1>
+      <p>برای نمایش سوابق و اطلاعات مالی، مالکیت شماره ثبت‌شده در حساب باید تأیید شود.</p>
+      <p><strong>شماره ثبت‌شده:</strong> <bdi dir="ltr">{{ phone_display }}</bdi></p>
+      {% if message %}<p class="notice" role="status" aria-live="polite">{{ message }}</p>{% endif %}
+      {% if verification_enabled %}
+        <form method="post" class="staff-section">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="send_code">
+          <button class="btn pri" type="submit">ارسال کد تأیید پیامکی</button>
+        </form>
+        <form method="post" class="staff-section">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="verify_code">
+          <label for="verification-code">کد شش‌رقمی پیامک‌شده</label>
+          <input id="verification-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9۰-۹٠-٩]{6}" minlength="6" maxlength="6" required>
+          <button class="btn pri" type="submit">تأیید شماره و ورود به پنل</button>
+        </form>
+        <p class="notice">کد پس از پنج دقیقه منقضی می‌شود و حداکثر پنج بار می‌توانید آن را وارد کنید.</p>
+      {% else %}
+        <p class="notice">ارسال خودکار کد هنوز برای این مرکز پیکربندی نشده است. مدیریت مرکز باید شماره را از مسیر مستقل و قابل اعتماد بررسی و در پنل مدیریت احراز کند.</p>
+      {% endif %}
+      <a class="btn" href="/">بازگشت به سایت</a>
+    </section>
+  </main>
+</body>
+</html>
