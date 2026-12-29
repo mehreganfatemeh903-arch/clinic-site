@@ -21,7 +21,7 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T db \
+ENV_FILE_PATH="$ENV_FILE" docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T db \
     sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$TEMP"
 
 if [ ! -s "$TEMP" ]; then
