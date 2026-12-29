@@ -42,6 +42,7 @@ urlpatterns = [
     path("staff/queue/", product_views.reception_queue, name="reception_queue"),
     path("doctor/", product_views.doctor_workspace, name="doctor_workspace"),
     path("patient/", product_views.patient_portal, name="patient_portal"),
+    path("patient/verify-phone/", product_views.patient_phone_verification, name="patient_phone_verification"),
     path("finance/", product_views.finance_dashboard, name="finance_dashboard"),
     path("finance/export.csv", product_views.finance_export_csv, name="finance_export_csv"),
     path("finance/invoices/create/", product_views.create_patient_invoice, name="create_patient_invoice"),
