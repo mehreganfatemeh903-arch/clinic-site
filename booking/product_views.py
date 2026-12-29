@@ -807,7 +807,12 @@ def appointment_text_chat(request, appointment_id):
             )
         return redirect("appointment_text_chat", appointment_id=appointment.pk)
 
-    messages = AppointmentMessage.objects.filter(appointment=appointment).select_related("sender").order_by("-created_at", "-pk")[:200]
+    # Fetch the newest 200 messages, then render that window chronologically.
+    messages = list(
+        AppointmentMessage.objects.filter(appointment=appointment)
+        .select_related("sender").order_by("-created_at", "-pk")[:200]
+    )
+    messages.reverse()
     return render(request, "booking/appointment_text_chat.html", {
         "appointment": appointment, "messages": messages, "participant_role": participant_role,
     })
