@@ -30,6 +30,9 @@ class ContactInquiryForm(forms.ModelForm):
             "message": forms.Textarea(attrs={"rows": 5, "maxlength": "2000"}),
         }
 
+    def clean_full_name(self):
+        return self.cleaned_data["full_name"].strip()
+
     def clean_phone(self):
         phone = self.cleaned_data.get("phone", "").strip()
         if phone and (len(phone) != 11 or not phone.startswith("09") or not phone.isdigit()):
