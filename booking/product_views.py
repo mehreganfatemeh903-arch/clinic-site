@@ -1,12 +1,14 @@
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 import csv
 import os
 import secrets
 from django.conf import settings
+from django.core.cache import cache
+from django.contrib.auth import get_user_model, login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum, Case, When, Value, IntegerField
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse, HttpResponseForbidden
@@ -16,10 +18,53 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .models import Appointment, AuditEvent, Doctor, Payment, Slot, validate_public_slot
-from .product_models import PatientProfile, PatientPhoneVerificationCode, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, ClinicService
+from .product_models import PatientProfile, PatientPhoneVerificationCode, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, ClinicService, AppointmentMessage
 from .notifications import enqueue_appointment_sms
-from .product_forms import ContactInquiryForm
+from .product_forms import ContactInquiryForm, PatientRegistrationForm
 from .sms_provider import SmsProviderError, send_verification_code
+
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def patient_register(request):
+    if request.user.is_authenticated:
+        profile = PatientProfile.objects.filter(user=request.user).first()
+        if profile:
+            return redirect("patient_portal" if profile.phone_verified_at else "patient_phone_verification")
+        return redirect("staff_dashboard")
+
+    form = PatientRegistrationForm(request.POST or None)
+    if request.method == "POST":
+        if request.POST.get("website", "").strip():
+            return redirect("login")
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    user = get_user_model().objects.create_user(
+                        username=form.cleaned_data["phone"],
+                        email=form.cleaned_data["email"],
+                        first_name=form.cleaned_data["full_name"],
+                        password=form.cleaned_data["password1"],
+                    )
+                    profile = PatientProfile.objects.create(
+                        user=user,
+                        phone=form.cleaned_data["phone"],
+                        email=form.cleaned_data["email"],
+                    )
+                    AuditEvent.objects.create(
+                        action="patient_account_created",
+                        actor_label="patient_self_registration",
+                        details={"patient_profile_id": profile.pk, "privacy_policy_version": settings.PRIVACY_POLICY_VERSION, "consent": True},
+                    )
+            except IntegrityError:
+                form.add_error(None, "ساخت حساب انجام نشد؛ ممکن است شماره یا ایمیل قبلاً ثبت شده باشد. وارد شوید یا با پذیرش تماس بگیرید.")
+            else:
+                auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+                return redirect("patient_phone_verification")
+
+    return render(request, "booking/patient_register.html", {"form": form}, status=400 if request.method == "POST" and form.errors else 200)
+
 
 
 def _role(user):
@@ -48,7 +93,7 @@ def patient_portal(request):
     appointments = Appointment.objects.filter(phone=profile.phone).select_related("slot__doctor", "clinic_visit").prefetch_related("payments").order_by("-slot__start")
     invoices = PatientInvoice.objects.filter(appointment__phone=profile.phone).select_related("appointment", "appointment__slot__doctor").order_by("-created_at")
     refunds = RefundRecord.objects.filter(payment__appointment__phone=profile.phone).select_related("payment")
-    return render(request, "booking/patient_portal.html", {"profile": profile, "appointments": appointments, "invoices": invoices, "refunds": refunds, "now": timezone.now()})
+    return render(request, "booking/patient_portal.html", {"profile": profile, "appointments": appointments, "invoices": invoices, "refunds": refunds, "now": timezone.now(), "video_enabled": settings.JITSI_ENABLED})
 
  
 
@@ -72,27 +117,34 @@ def patient_phone_verification(request):
             message = "ارسال کد خودکار هنوز برای این مرکز پیکربندی نشده است؛ مدیریت مرکز باید شماره را پس از بررسی مستقل احراز کند."
             status = 503
         elif action == "send_code":
-            recent_sends = PatientPhoneVerificationCode.objects.filter(
-                profile=profile,
-                created_at__gte=now - timedelta(minutes=15),
-            ).count()
-            if recent_sends >= 3:
-                message = "برای دریافت کد، محدودیت موقت ارسال فعال شده است. کمی بعد دوباره تلاش کنید."
-                status = 429
-            else:
-                code = f"{secrets.randbelow(900000) + 100000:06d}"
-                with transaction.atomic():
+            code = None
+            target_phone = ""
+            # Serialize sends per patient so simultaneous requests cannot bypass
+            # the per-profile quota or leave multiple active OTPs.
+            with transaction.atomic():
+                locked_profile = PatientProfile.objects.select_for_update().get(pk=profile.pk)
+                recent_sends = PatientPhoneVerificationCode.objects.filter(
+                    profile=locked_profile,
+                    created_at__gte=now - timedelta(minutes=15),
+                ).count()
+                if recent_sends >= 3:
+                    message = "برای دریافت کد، محدودیت موقت ارسال فعال شده است. کمی بعد دوباره تلاش کنید."
+                    status = 429
+                else:
+                    code = f"{secrets.randbelow(900000) + 100000:06d}"
+                    target_phone = locked_profile.phone
                     PatientPhoneVerificationCode.objects.filter(
-                        profile=profile, consumed_at__isnull=True
+                        profile=locked_profile, consumed_at__isnull=True
                     ).update(consumed_at=now)
                     verification = PatientPhoneVerificationCode.objects.create(
-                        profile=profile,
-                        phone=profile.phone,
+                        profile=locked_profile,
+                        phone=target_phone,
                         code_hash=make_password(code),
                         expires_at=now + timedelta(minutes=5),
                     )
+            if code is not None:
                 try:
-                    send_verification_code(profile.phone, code)
+                    send_verification_code(target_phone, code)
                 except SmsProviderError:
                     verification.consumed_at = timezone.now()
                     verification.save(update_fields=["consumed_at"])
@@ -108,43 +160,43 @@ def patient_phone_verification(request):
                 message = "کد تأیید باید شش رقم باشد."
                 status = 400
             else:
-                verification = PatientPhoneVerificationCode.objects.filter(
-                    profile=profile,
-                    phone=profile.phone,
-                    consumed_at__isnull=True,
-                    expires_at__gt=now,
-                    attempts__lt=5,
-                ).order_by("-created_at").first()
-                if not verification:
-                    message = "کد فعالی پیدا نشد یا مهلت آن پایان یافته است. کد تازه درخواست کنید."
-                    status = 400
-                else:
-                    with transaction.atomic():
-                        verification = PatientPhoneVerificationCode.objects.select_for_update().get(pk=verification.pk)
-                        if verification.consumed_at or verification.expires_at <= now or verification.attempts >= 5:
-                            message = "کد فعال نیست یا مهلت آن پایان یافته است."
-                            status = 400
-                        else:
-                            verification.attempts += 1
-                            if check_password(code, verification.code_hash):
-                                verification.consumed_at = now
-                                locked_profile = PatientProfile.objects.select_for_update().get(pk=profile.pk)
-                                locked_profile.phone_verified_at = now
-                                locked_profile.save(update_fields=["phone_verified_at"])
-                                AuditEvent.objects.create(
-                                    action="patient_phone_verified",
-                                    actor_label=request.user.get_username()[:100],
-                                    details={"patient_profile_id": profile.pk, "method": "kavenegar_otp"},
-                                )
-                                verification.save(update_fields=["attempts", "consumed_at"])
-                                return redirect("patient_portal")
-                            verification.save(update_fields=["attempts"])
-                            message = "کد واردشده صحیح نیست."
-                            if verification.attempts >= 5:
-                                verification.consumed_at = now
-                                verification.save(update_fields=["consumed_at"])
-                                message = "تعداد تلاش‌های مجاز تمام شد؛ کد تازه درخواست کنید."
-                            status = 400
+                with transaction.atomic():
+                    # Use the same lock order as send_code (profile, then OTP)
+                    # to avoid races and lock-order inversions.
+                    locked_profile = PatientProfile.objects.select_for_update().get(pk=profile.pk)
+                    verification = PatientPhoneVerificationCode.objects.select_for_update().filter(
+                        profile=locked_profile,
+                        phone=locked_profile.phone,
+                        consumed_at__isnull=True,
+                        expires_at__gt=now,
+                        attempts__lt=5,
+                    ).order_by("-created_at").first()
+                    if not verification:
+                        message = "کد فعالی پیدا نشد یا مهلت آن پایان یافته است. کد تازه درخواست کنید."
+                        status = 400
+                    elif verification.consumed_at or verification.expires_at <= now or verification.attempts >= 5:
+                        message = "کد فعال نیست یا مهلت آن پایان یافته است."
+                        status = 400
+                    else:
+                        verification.attempts += 1
+                        if check_password(code, verification.code_hash):
+                            verification.consumed_at = now
+                            locked_profile.phone_verified_at = now
+                            locked_profile.save(update_fields=["phone_verified_at"])
+                            AuditEvent.objects.create(
+                                action="patient_phone_verified",
+                                actor_label=request.user.get_username()[:100],
+                                details={"patient_profile_id": profile.pk, "method": "kavenegar_otp"},
+                            )
+                            verification.save(update_fields=["attempts", "consumed_at"])
+                            return redirect("patient_portal")
+                        verification.save(update_fields=["attempts"])
+                        message = "کد واردشده صحیح نیست."
+                        if verification.attempts >= 5:
+                            verification.consumed_at = now
+                            verification.save(update_fields=["consumed_at"])
+                            message = "تعداد تلاش‌های مجاز تمام شد؛ کد تازه درخواست کنید."
+                        status = 400
         else:
             message = "درخواست نامعتبر است."
             status = 400
@@ -157,6 +209,18 @@ def patient_phone_verification(request):
     }, status=status)
 
 
+def _local_day_bounds(day=None):
+    """Return timezone-aware half-open bounds for a local calendar day."""
+    day = day or timezone.localdate()
+    current_tz = timezone.get_current_timezone()
+    day_start = timezone.make_aware(datetime.combine(day, time.min), current_tz)
+    day_end = timezone.make_aware(
+        datetime.combine(day + timedelta(days=1), time.min),
+        current_tz,
+    )
+    return day_start, day_end
+
+
 @login_required
 @never_cache
 @require_http_methods(["GET", "POST"])
@@ -164,12 +228,18 @@ def reception_queue(request):
     if _role(request.user) not in {"admin", "reception"}:
         return HttpResponseForbidden("دسترسی پذیرش مجاز نیست.")
     today = timezone.localdate()
-    todays_appointments = Appointment.objects.filter(slot__start__date=today, cancelled=False)
+    day_start, day_end = _local_day_bounds(today)
+    todays_appointments = Appointment.objects.filter(
+        slot__start__gte=day_start,
+        slot__start__lt=day_end,
+        cancelled=False,
+    )
     for appointment in todays_appointments.iterator():
         ClinicVisit.objects.get_or_create(appointment=appointment)
     visits = (
         ClinicVisit.objects.filter(
-            appointment__slot__start__date=today,
+            appointment__slot__start__gte=day_start,
+            appointment__slot__start__lt=day_end,
             appointment__cancelled=False,
         )
         .annotate(status_order=Case(
@@ -191,7 +261,8 @@ def reception_queue(request):
             with transaction.atomic():
                 visit = get_object_or_404(
                     ClinicVisit.objects.select_for_update().select_related("appointment").filter(
-                        appointment__slot__start__date=today,
+                        appointment__slot__start__gte=day_start,
+            appointment__slot__start__lt=day_end,
                         appointment__cancelled=False,
                     ),
                     pk=request.POST.get("visit"),
@@ -268,7 +339,7 @@ def doctor_workspace(request):
         return render(request, "booking/doctor_workspace.html", {"doctor": None, "appointments": [], "message": "پزشک فعالی برای نمایش وجود ندارد."})
     appointments = Appointment.objects.filter(cancelled=False).filter(
         models_q_for_doctor(doctor)
-    ).select_related("slot", "clinic_visit").prefetch_related("clinical_notes").order_by("-slot__start")[:100]
+    ).select_related("slot", "clinic_visit").prefetch_related("clinical_notes", "payments").order_by("-slot__start")[:100]
     message = ""
     if request.method == "POST":
         note = request.POST.get("note", "").strip()
@@ -310,7 +381,7 @@ def doctor_workspace(request):
                     )
                     message = "یادداشت در پرونده ثبت شد."
     return render(request, "booking/doctor_workspace.html", {
-        "doctor": doctor, "appointments": appointments, "message": message,
+        "doctor": doctor, "appointments": appointments, "message": message, "video_enabled": settings.JITSI_ENABLED,
     })
 
 
@@ -555,7 +626,22 @@ def process_refund(request, refund_id):
     action = request.POST.get("action")
     note = request.POST.get("processor_note", "").strip()[:500]
     with transaction.atomic():
-        refund = get_object_or_404(RefundRecord.objects.select_for_update().select_related("payment"), pk=refund_id)
+        # Keep the same lock order as request_refund: payment first, refund second.
+        # This serializes all refund transitions for one payment and prevents
+        # concurrent invoice refreshes from observing partial refund totals.
+        payment_id = RefundRecord.objects.filter(pk=refund_id).values_list("payment_id", flat=True).first()
+        if payment_id is None:
+            from django.http import Http404
+            raise Http404
+        payment = get_object_or_404(
+            Payment.objects.select_for_update().select_related("invoice"),
+            pk=payment_id,
+        )
+        refund = get_object_or_404(
+            RefundRecord.objects.select_for_update(),
+            pk=refund_id,
+            payment_id=payment.pk,
+        )
         if refund.status != "requested" and action in {"approve", "reject"}:
             return HttpResponseForbidden("این درخواست قبلاً تعیین تکلیف شده است.")
         if action == "approve":
@@ -572,15 +658,15 @@ def process_refund(request, refund_id):
         refund.processor_note = note
         refund.processed_at = timezone.now()
         refund.save(update_fields=["status", "processed_by", "processor_note", "processed_at"])
-        if refund.payment.invoice_id:
-            refund.payment.invoice.refresh_payment_status()
+        if payment.invoice_id:
+            payment.invoice.refresh_payment_status()
         audit_action = {
             "approve": "refund_approved",
             "reject": "refund_rejected",
             "mark_refunded": "refund_completed",
         }[action]
         AuditEvent.objects.create(
-            action=audit_action, payment=refund.payment,
+            action=audit_action, payment=payment,
             actor_label=request.user.get_username()[:100],
             details={"refund_id": refund.pk, "amount": refund.amount},
         )
@@ -643,10 +729,11 @@ def privacy_page(request):
         "page_key": "privacy", "page_title": "سیاست حریم خصوصی",
         "heading": "حریم خصوصی و داده‌های شما",
         "body": (
-            "سامانه برای ثبت و مدیریت نوبت، نام، شماره تماس، پزشک و زمان انتخابی و وضعیت پرداخت را پردازش می‌کند. "
+            "سامانه برای ثبت و مدیریت نوبت، نام، شماره تماس، پزشک، زمان انتخابی و وضعیت پرداخت را پردازش می‌کند؛ نشانی ایمیل اختیاری است و فقط در صورت ورود بیمار و رضایت جداگانه برای اعلان‌های مربوط به نوبت نگهداری و استفاده می‌شود. "
             "پیوند خصوصی مدیریت نوبت مانند یک رمز دسترسی است و نباید در اختیار دیگران قرار گیرد. پذیرش سیاست حریم خصوصی و نسخه آن هنگام ثبت نوبت همراه زمان پذیرش ذخیره می‌شود. "
             "دسترسی کارکنان بر اساس نقش تعریف شده است؛ یادداشت‌های بالینی فقط در فضای مجاز پزشک نگهداری می‌شوند. "
-            "ارسال پیامک تا زمان اتصال ارائه‌دهنده واقعی فعال نیست. راهنمای AI به‌صورت پیش‌فرض خاموش است؛ "
+            "پیام‌های گفت‌وگوی متنی فقط برای بیمار دارای شماره احرازشده و پزشک تخصیص‌یافته به نوبت متنیِ پرداخت‌شده قابل مشاهده است؛ پیام‌ها بدون فایل پیوست ذخیره می‌شوند و برای ممیزی رویداد ثبت می‌شود. "
+            "ارسال پیامک تا زمان اتصال ارائه‌دهنده واقعی فعال نیست. اعلان ایمیلی فقط با رضایت جداگانه بیمار و پس از پیکربندی SMTP ارسال می‌شود. راهنمای AI به‌صورت پیش‌فرض خاموش است؛ "
             "در صورت فعال‌سازی، فقط پرسش عمومیِ بدون شناسه‌های رایج برای ارائه‌دهنده پیکربندی‌شده ارسال می‌شود. "
             "پیام‌های فرم تماس همراه نام، راه تماس، متن پیام، زمان و نسخه رضایت برای پیگیری در پنل مدیریت ذخیره می‌شوند؛ "
             "سیاست نگهداری، روش درخواست اصلاح یا حذف و اطلاعات مسئول پردازش باید پیش از انتشار عمومی توسط کلینیک تکمیل شود."
@@ -663,8 +750,8 @@ def terms_page(request):
             "کاربر باید اطلاعات تماس درست وارد کند و پیوند خصوصی پیگیری نوبت را محرمانه نگه دارد. "
             "ظرفیت در لحظه ثبت دوباره بررسی می‌شود. ثبت درخواست به معنی پرداخت موفق نیست؛ "
             "پرداخت فقط پس از اتصال درگاه واقعی یا تأیید دستی رسید توسط کارکنان ثبت می‌شود. "
-            "درخواست ویزیت تصویری یا متنی در این نسخه به معنی ارائه تماس یا گفت‌وگوی آنلاین داخل سامانه نیست "
-            "و ممکن است به هماهنگی جداگانه نیاز داشته باشد. این سامانه ابزار تشخیص، تجویز یا خدمات فوریت پزشکی نیست."
+            "گفت‌وگوی متنی داخلی فقط برای نوبت متنیِ پرداخت‌شده و شرکت‌کنندگان مجاز فعال است؛ ویزیت تصویری فقط پس از استقرار Jitsi و آزمون عملیاتی در دسترس خواهد بود. "
+            "پیام‌های متنی جایگزین خدمات فوریت پزشکی نیستند و این سامانه ابزار تشخیص یا تجویز پزشکی نیست."
         ),
         "notice": "سیاست لغو، بازپرداخت، مسئولیت‌ها و شرایط حقوقی باید پیش از بهره‌برداری توسط مالک مرکز و مشاور حقوقی بازبینی و تکمیل شود.",
     })
@@ -699,4 +786,67 @@ def doctor_detail(request, doctor_id):
         "doctor": doctor,
         "available_slots": available_slots,
         "availability_checked_at": now,
+    })
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def appointment_text_chat(request, appointment_id):
+    """Private text consultation for the verified patient and currently assigned doctor."""
+    appointment = get_object_or_404(
+        Appointment.objects.select_related("slot__doctor", "clinic_visit"),
+        pk=appointment_id, cancelled=False, visit_type="text",
+    )
+    if not Payment.objects.filter(appointment=appointment, status="paid").exists():
+        return HttpResponseForbidden("گفت‌وگوی متنی فقط پس از تأیید پرداخت فعال می‌شود.")
+    visit = getattr(appointment, "clinic_visit", None)
+    if visit and visit.status in {"completed", "cancelled"}:
+        return HttpResponseForbidden("گفت‌وگوی این مراجعه بسته شده است.")
+
+    role = _role(request.user)
+    profile = PatientProfile.objects.filter(user=request.user).first() if role is None else None
+    if profile:
+        if not profile.phone_verified_at or profile.phone != appointment.phone:
+            raise PermissionDenied("شماره احرازشده حساب با نوبت مطابقت ندارد.")
+        participant_role = "patient"
+    elif role == "doctor":
+        doctor = Doctor.objects.filter(user=request.user, is_active=True).first()
+        visit = getattr(appointment, "clinic_visit", None)
+        assigned_doctor_id = visit.referred_to_id if visit and visit.referred_to_id else appointment.slot.doctor_id
+        if not doctor or doctor.pk != assigned_doctor_id:
+            raise PermissionDenied("این نوبت به پزشک دیگری اختصاص دارد.")
+        participant_role = "doctor"
+    else:
+        raise PermissionDenied("فقط بیمار احرازشده و پزشک تخصیص‌یافته به گفت‌وگو دسترسی دارند.")
+
+    if request.method == "POST":
+        body = request.POST.get("body", "").strip()
+        if not body or len(body) > 2000:
+            return HttpResponse("متن پیام باید بین ۱ تا ۲۰۰۰ نویسه باشد.", status=400)
+        key = f"araman-chat:{request.user.pk}:{appointment.pk}"
+        try:
+            if not cache.add(key, 1, timeout=600):
+                count = cache.incr(key)
+                if count > 20:
+                    return HttpResponse("محدودیت ارسال پیام فعال است؛ کمی بعد دوباره تلاش کنید.", status=429)
+        except Exception:
+            return HttpResponse("سامانه محدودیت ارسال موقتاً در دسترس نیست؛ ارسال پیام متوقف شد.", status=503)
+        with transaction.atomic():
+            AppointmentMessage.objects.create(appointment=appointment, sender=request.user, body=body)
+            AuditEvent.objects.create(
+                action="chat_message_sent", appointment=appointment,
+                actor_label=request.user.get_username()[:100],
+                details={"role": participant_role, "message_length": len(body)},
+            )
+        return redirect("appointment_text_chat", appointment_id=appointment.pk)
+
+    # Fetch the newest 200 messages, then render that window chronologically.
+    messages = list(
+        AppointmentMessage.objects.filter(appointment=appointment)
+        .select_related("sender").order_by("-created_at", "-pk")[:200]
+    )
+    messages.reverse()
+    return render(request, "booking/appointment_text_chat.html", {
+        "appointment": appointment, "messages": messages, "participant_role": participant_role,
     })

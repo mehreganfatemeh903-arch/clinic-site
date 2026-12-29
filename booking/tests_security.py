@@ -61,6 +61,39 @@ class RequestSecurityTests(TestCase):
         responses = [self.client.post("/api/book/", payload, content_type="application/json") for _ in range(9)]
         self.assertEqual(responses[-1].status_code, 429)
 
+    @override_settings(SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"))
+    def test_proxy_rate_limit_uses_trusted_proxy_appended_client_ip(self):
+        payload = json.dumps({
+            "slot": self.slot.id,
+            "name": "Patient",
+            "phone": "09120000000",
+            "visit": "video",
+        })
+        for _ in range(8):
+            self.client.post(
+                "/api/book/",
+                payload,
+                content_type="application/json",
+                HTTP_X_FORWARDED_FOR="203.0.113.99, 198.51.100.55",
+            )
+        limited = self.client.post(
+            "/api/book/",
+            payload,
+            content_type="application/json",
+            HTTP_X_FORWARDED_FOR="192.0.2.123, 198.51.100.55",
+        )
+        self.assertEqual(limited.status_code, 429)
+
+        # A different address appended by the trusted proxy has an independent bucket,
+        # even though all requests share Caddy's REMOTE_ADDR inside the container network.
+        other_client = self.client.post(
+            "/api/book/",
+            payload,
+            content_type="application/json",
+            HTTP_X_FORWARDED_FOR="203.0.113.99, 198.51.100.56",
+        )
+        self.assertNotEqual(other_client.status_code, 429)
+
     def test_payment_pages_are_not_cacheable(self):
         appointment = Appointment.objects.create(slot=self.slot, patient_name="Patient", phone="09120000000", visit_type="video")
         payment = Payment.objects.create(appointment=appointment, mode="full", amount=500000)

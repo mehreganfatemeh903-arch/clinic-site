@@ -1,0 +1,42 @@
+{% load static %}
+<!doctype html><html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#123D43"><title>اتاق ویزیت تصویری آرامان</title>
+<link rel="stylesheet" href="{% static 'booking/app.css' %}">
+<style>
+body{margin:0;background:#f4f6f5;color:#173b3d;font-family:Vazirmatn,system-ui,sans-serif}
+.video-shell{max-width:1180px;margin:24px auto;padding:16px}
+.video-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+#jitsi-meet{width:100%;height:min(78vh,820px);min-height:520px;background:#102f32;border-radius:18px;overflow:hidden}
+.video-notice{padding:12px 16px;background:#fff;border:1px solid #dce5e2;border-radius:12px;margin:12px 0}
+@media(max-width:640px){.video-shell{margin:0;padding:10px}#jitsi-meet{height:78vh;min-height:420px;border-radius:10px}}
+</style></head><body><main class="video-shell">
+<header class="video-head"><div><strong>آرامان | اتاق ویزیت تصویری</strong><p>زمان نوبت: {{ meeting.appointment_time|date:"Y/m/d H:i" }}</p></div><a class="btn" href="{{ meeting.back_url }}">بازگشت به پنل</a></header>
+<p class="video-notice" role="status">این جلسه خصوصی و مختص نوبت شماست. لینک یا کد جلسه را با دیگران به اشتراک نگذارید. از ثبت یا ضبط جلسه بدون رضایت و مجوز قانونی خودداری کنید.</p>
+<div id="jitsi-meet" aria-label="اتاق ویزیت تصویری"></div>
+<p id="video-status" class="video-notice" role="status" aria-live="polite">در حال اتصال امن به سرویس ویزیت تصویری…</p>
+</main>{{ meeting|json_script:"meeting-config" }}
+<script>
+(() => {
+ const cfg=JSON.parse(document.getElementById("meeting-config").textContent);
+ const status=document.getElementById("video-status");
+ const script=document.createElement("script");
+ script.src="https://"+cfg.domain+"/external_api.js"; script.async=true;
+ script.onerror=()=>{status.textContent="اتصال به سرویس ویزیت برقرار نشد؛ با پذیرش مرکز تماس بگیرید.";};
+ script.onload=()=>{
+  if(!window.JitsiMeetExternalAPI){status.textContent="رابط ویزیت تصویری در دسترس نیست.";return;}
+  const api=new JitsiMeetExternalAPI(cfg.domain,{
+   roomName:cfg.room,jwt:cfg.token,parentNode:document.getElementById("jitsi-meet"),
+   userInfo:{displayName:cfg.display_name},
+   configOverwrite:{prejoinPageEnabled:true,disableDeepLinking:true,enableWelcomePage:false},
+   interfaceConfigOverwrite:{TOOLBAR_BUTTONS:["microphone","camera","desktop","fullscreen","hangup","chat","raisehand","tileview","settings"]}
+  });
+  api.addListener("videoConferenceJoined",()=>{status.textContent="به اتاق ویزیت متصل شدید.";});
+  api.addListener("readyToClose",()=>{status.textContent="جلسه پایان یافت. می‌توانید این صفحه را ببندید.";});
+  api.addListener("errorOccurred",()=>{status.textContent="خطا در جلسه؛ اتصال اینترنت و دسترسی دوربین/میکروفن را بررسی کنید.";});
+  window.addEventListener("pagehide",()=>api.dispose(),{once:true});
+ };
+ document.head.appendChild(script);
+})();
+</script></body></html>

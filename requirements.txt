@@ -6,3 +6,4 @@ redis>=5,<7
 
 gunicorn>=23,<24
 whitenoise>=6.8,<7
+PyJWT>=2.10,<3

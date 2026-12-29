@@ -1,0 +1,9 @@
+{% load static %}
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>گفت‌وگوی خصوصی نوبت | آرامان</title><link rel="stylesheet" href="{% static 'booking/app.css' %}"></head>
+<body><a class="skip-link" href="#main-content">پرش به محتوای اصلی</a><main class="w staff-shell" id="main-content"><section class="card">
+<h1>گفت‌وگوی خصوصی نوبت</h1><p>بیمار: {{ appointment.patient_name }} — پزشک: {{ appointment.slot.doctor.name }} — {{ appointment.slot.start|date:"Y/m/d H:i" }}</p>
+<p class="notice">این کانال فقط برای هماهنگی و پرسش‌های متنی مربوط به نوبت است؛ برای فوریت پزشکی استفاده نکنید. اطلاعات حساس غیرضروری ارسال نکنید. فایل و تصویر در این کانال پشتیبانی نمی‌شود.</p>
+<section aria-label="پیام‌ها" class="staff-section"><p><a class="btn" href="{% url 'appointment_text_chat' appointment.id %}">تازه‌سازی پیام‌ها</a></p>{% for message in messages %}<article class="card"><p><strong>{% if message.sender_id == request.user.id %}شما{% else %}طرف دیگر گفت‌وگو{% endif %}</strong> — <time>{{ message.created_at|date:"Y/m/d H:i" }}</time></p><p>{{ message.body|linebreaksbr }}</p></article>{% empty %}<p>هنوز پیامی ثبت نشده است.</p>{% endfor %}</section>
+<form method="post" class="staff-section">{% csrf_token %}<label for="chat-body">پیام شما (حداکثر ۲۰۰۰ نویسه)</label><textarea id="chat-body" name="body" maxlength="2000" required></textarea><button class="btn pri" type="submit">ارسال پیام</button></form>
+<a class="btn" href="{% if participant_role == 'patient' %}{% url 'patient_portal' %}{% else %}{% url 'doctor_workspace' %}{% endif %}">بازگشت به پنل</a>
+</section></main></body></html>

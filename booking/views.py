@@ -60,6 +60,7 @@ def healthz(request):
 def index(request):
     return render(request, "booking/index.html", {
         "payment_test_mode": settings.PAYMENT_TEST_MODE,
+        "video_enabled": settings.JITSI_ENABLED,
         "ai_assistant_enabled": settings.AI_ASSISTANT_ENABLED,
         "payment_gateway_enabled": bool(settings.ZARINPAL_MERCHANT_ID) and not settings.PAYMENT_TEST_MODE,
     })
@@ -203,14 +204,34 @@ def book_view(request):
         return JsonResponse({"error": "payment_not_configured"}, status=503)
     name = str(data.get("name", "")).strip()
     phone = str(data.get("phone", "")).strip().translate(DIGITS)
+    email = str(data.get("email", "")).strip().lower()
+    email_notifications_consent = data.get("email_notifications_consent") is True
+    if email_notifications_consent and not email:
+        return fail("email_required")
+    if not email:
+        email_notifications_consent = False
+    if visit == "video" and not settings.JITSI_ENABLED:
+        try:
+            validate_public_slot(slot)
+            Appointment(
+                slot=slot, patient_name=name, phone=phone, visit_type=visit,
+                email=email, email_notifications_consent=email_notifications_consent,
+            ).full_clean(validate_constraints=False)
+        except ValidationError:
+            taken = Appointment.objects.filter(slot=slot, cancelled=False).exists()
+            return fail("taken" if taken else "invalid")
+        return JsonResponse({"error": "video_unavailable"}, status=503)
     try:
         with transaction.atomic():
-            appointment = book(slot, name, phone, visit)
+            appointment = book(
+                slot, name, phone, visit, email=email,
+                email_notifications_consent=email_notifications_consent,
+            )
             appointment.privacy_consent_at = timezone.now()
             appointment.privacy_policy_version = settings.PRIVACY_POLICY_VERSION
             appointment.save(update_fields=["privacy_consent_at", "privacy_policy_version"])
             payment = Payment.objects.create(appointment=appointment, mode=mode, amount=amount)
-            AuditEvent.objects.create(action="booking_created", appointment=appointment, details={"slot_id": slot.id, "visit_type": visit})
+            AuditEvent.objects.create(action="booking_created", appointment=appointment, details={"slot_id": slot.id, "visit_type": visit, "email_notifications_consent": email_notifications_consent})
             enqueue_appointment_sms(appointment, "booked")
     except ValidationError:
         taken = Appointment.objects.filter(slot=slot, cancelled=False).exists()

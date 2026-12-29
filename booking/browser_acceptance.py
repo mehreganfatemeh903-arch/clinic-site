@@ -27,7 +27,8 @@ from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.db import connections
 
-from booking.models import Doctor, DoctorSchedule
+from booking.models import Appointment, Doctor, DoctorSchedule
+from booking.product_models import NotificationOutbox
 
 from playwright.sync_api import sync_playwright
 
@@ -121,6 +122,9 @@ def run_browser_acceptance(doctor_id, weekday):
             response = page.goto(BASE_URL + "/", wait_until="domcontentloaded", timeout=30000)
             print("Browser step: homepage response received.", flush=True)
             require(response is not None and response.status == 200, "Homepage did not return HTTP 200.")
+            favicon_response = page.request.get(BASE_URL + "/favicon.ico")
+            require(favicon_response.status == 200, "Favicon route did not resolve to the SVG asset.")
+            require("image/svg+xml" in favicon_response.headers.get("content-type", ""), "Favicon response has an unexpected content type.")
             print("Browser step: inspecting rendered smart guide DOM after DOMContentLoaded.", flush=True)
             # External resources can delay the window load event indefinitely in CI.
             # The homepage DOM is already available because goto() waits for DOMContentLoaded.
@@ -267,7 +271,10 @@ def run_browser_acceptance(doctor_id, weekday):
                 f"پزشک {selected_doctor_name} انتخاب شده است؛ برای دیدن زمان‌های قابل رزرو، شیوه ویزیت را انتخاب کنید."
             ).wait_for()
             page.get_by_role("button", name="ویزیت حضوری").wait_for()
-            page.get_by_role("button", name="درخواست مشاوره تصویری").wait_for()
+            if settings.JITSI_ENABLED:
+                page.get_by_role("button", name="درخواست مشاوره تصویری").wait_for()
+            else:
+                require(page.get_by_role("button", name="درخواست مشاوره تصویری").count() == 0, "Video booking must stay hidden until Jitsi is configured.")
             page.get_by_role("button", name="درخواست مشاوره متنی").wait_for()
             page.get_by_role("button", name="ویزیت حضوری").click()
             page.locator("#next").click()
@@ -276,6 +283,8 @@ def run_browser_acceptance(doctor_id, weekday):
             page.locator("#next").click()
             page.locator("#stage input").nth(0).fill("Browser Acceptance Patient")
             page.locator("#stage input").nth(1).fill("09120000000")
+            page.locator("#stage input").nth(2).fill("browser.patient@example.test")
+            page.locator("#email-notifications-consent").check()
             page.locator("#privacy-consent").check()
             page.locator("#next").click()
 
@@ -318,6 +327,32 @@ def run_browser_acceptance(doctor_id, weekday):
                 assert_no_horizontal_overflow(page, [320, 390, 768])
             else:
                 page.get_by_text("مدیریت نوبت شما").wait_for()
+
+            def inspect_email_notification_state():
+                try:
+                    booked_appointment = Appointment.objects.get(
+                        patient_name="Browser Acceptance Patient",
+                        phone="09120000000",
+                    )
+                    queued = NotificationOutbox.objects.filter(
+                        channel="email",
+                        recipient=booked_appointment.email,
+                    ).exists()
+                    return (
+                        booked_appointment.email,
+                        booked_appointment.email_notifications_consent,
+                        queued,
+                    )
+                finally:
+                    connections.close_all()
+
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                booked_email, email_consent, email_queued = executor.submit(
+                    inspect_email_notification_state
+                ).result()
+            require(booked_email == "browser.patient@example.test", "Optional patient email was not saved.")
+            require(email_consent, "Explicit email notification consent was not saved.")
+            require(email_queued, "Consented email notification was not queued.")
 
             manage_path = page.locator('a[href^="/appointment/manage/"]').first.get_attribute("href")
             require(bool(manage_path), "Patient appointment-management link was not rendered.")

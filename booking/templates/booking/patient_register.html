@@ -1,0 +1,59 @@
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl" style="--brand-900: {{ brand.primary }}; --sand-500: {{ brand.accent }}; --font-sans: {{ brand.font_family }};">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="{{ brand.primary }}">
+  <title>ایجاد حساب بیمار | {{ brand.name }}</title>
+  <link rel="stylesheet" href="{% static 'booking/app.css' %}?v=20261229">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">پرش به محتوای اصلی</a>
+  <main class="w login-shell" id="main-content">
+    <section class="card">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          {% if brand.logo %}<img src="{% static brand.logo %}" alt="">{% else %}
+          <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M9 36 21.4 10.8c1.1-2.2 4.1-2.2 5.2 0L39 36" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16 25.5h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M20.5 35.5c.7-4 2-6 3.5-6s2.8 2 3.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="24" cy="16" r="2.2" fill="currentColor"/></svg>
+          {% endif %}
+        </span>
+        <span class="brand-copy"><strong>{{ brand.name }}</strong><small>حساب امن بیمار</small></span>
+      </a>
+      <span class="eyebrow" style="margin-top:30px">PATIENT ACCOUNT / حساب بیمار</span>
+      <h1>ایجاد حساب بیمار</h1>
+      <p>با شماره همراه خود حساب بسازید. دسترسی به سوابق فقط پس از احراز مالکیت شماره فعال می‌شود.</p>
+      {% if form.non_field_errors %}<div class="notice notice-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <form method="post" action="{% url 'patient_register' %}" novalidate>
+        {% csrf_token %}
+        <div aria-hidden="true" style="position:absolute;inset-inline-start:-10000px;width:1px;height:1px;overflow:hidden">
+          <label for="id_website">این قسمت را خالی بگذارید</label>
+          <input id="id_website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
+        {{ form.full_name }}
+        {% if form.full_name.errors %}<p class="field-error" role="alert">{{ form.full_name.errors }}</p>{% endif %}
+        <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
+        {{ form.phone }}
+        {% if form.phone.errors %}<p class="field-error" role="alert">{{ form.phone.errors }}</p>{% endif %}
+        <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+        {{ form.email }}
+        {% if form.email.errors %}<p class="field-error" role="alert">{{ form.email.errors }}</p>{% endif %}
+        <label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>
+        {{ form.password1 }}
+        <p class="muted">حداقل ۱۲ نویسه؛ از گذرواژه غیرقابل حدس استفاده کنید.</p>
+        {% if form.password1.errors %}<p class="field-error" role="alert">{{ form.password1.errors }}</p>{% endif %}
+        <label for="{{ form.password2.id_for_label }}">{{ form.password2.label }}</label>
+        {{ form.password2 }}
+        {% if form.password2.errors %}<p class="field-error" role="alert">{{ form.password2.errors }}</p>{% endif %}
+        <div class="form-check">{{ form.consent }} <label for="{{ form.consent.id_for_label }}">{{ form.consent.label }}</label></div>
+        {% if form.consent.errors %}<p class="field-error" role="alert">{{ form.consent.errors }}</p>{% endif %}
+        <button class="btn pri" type="submit">ایجاد حساب و ادامه تأیید شماره</button>
+      </form>
+      <p>قبلاً حساب ساخته‌اید؟ <a class="text-link" href="{% url 'login' %}">ورود به حساب</a></p>
+      <a class="btn" href="/">بازگشت به سایت</a>
+    </section>
+  </main>
+</body>
+</html>

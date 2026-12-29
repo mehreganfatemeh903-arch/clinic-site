@@ -1,6 +1,20 @@
 import hashlib
+from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
+
+
+def _rate_limit_client_address(request):
+    """Use Caddy's appended client address only when proxy headers are trusted."""
+    address = request.META.get("REMOTE_ADDR") or "unknown"
+    if settings.SECURE_PROXY_SSL_HEADER:
+        forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
+        forwarded_addresses = [part.strip() for part in forwarded_for.split(",") if part.strip()]
+        # Caddy appends the socket peer address after any client-supplied values.
+        # The rightmost value is therefore the address observed by the trusted proxy.
+        if forwarded_addresses:
+            address = forwarded_addresses[-1]
+    return address
 
 
 class RequestSecurityMiddleware:
@@ -23,9 +37,10 @@ class RequestSecurityMiddleware:
         auth_post = request.method == "POST" and path in self.AUTH_POST_PATHS
         guide_post = request.method == "POST" and path == "/api/guide/"
         patient_verify_post = request.method == "POST" and path == "/patient/verify-phone/"
+        patient_register_post = request.method == "POST" and path == "/accounts/patient/register/"
         protected = path in {"/api/book/", "/contact/"} or path.startswith("/appointment/manage/") or (
             path.startswith("/payment/mock/") and path.endswith("/result/")
-        ) or auth_post or guide_post or patient_verify_post
+        ) or auth_post or guide_post or patient_verify_post or patient_register_post
         if protected:
             try:
                 declared_length = int(request.META.get("CONTENT_LENGTH") or 0)
@@ -36,7 +51,7 @@ class RequestSecurityMiddleware:
             if request.method == "POST" and len(request.body) > self.BODY_LIMIT:
                 return JsonResponse({"error": "request_too_large"}, status=413)
             if request.method == "POST":
-                address = request.META.get("REMOTE_ADDR", "unknown")
+                address = _rate_limit_client_address(request)
                 digest = hashlib.sha256(address.encode("utf-8", "ignore")).hexdigest()[:24]
                 if path == "/api/book/":
                     bucket, limit = "book", self.BOOK_LIMIT
@@ -46,6 +61,8 @@ class RequestSecurityMiddleware:
                     bucket, limit = "guide", 20
                 elif path == "/patient/verify-phone/":
                     bucket, limit = "patient_verify", 5
+                elif path == "/accounts/patient/register/":
+                    bucket, limit = "patient_register", 5
                 elif path.startswith("/appointment/manage/"):
                     bucket, limit = "manage", 10
                 elif path.startswith("/payment/mock/"):
@@ -75,6 +92,29 @@ class RequestSecurityMiddleware:
         for name, value in headers.items():
             if name not in response:
                 response[name] = value
+
+        # The default site policy intentionally denies camera/microphone and
+        # third-party frames. A Jitsi room is the sole exception, and only
+        # when the self-hosted meeting service is explicitly enabled.
+        if path.startswith("/appointments/") and path.endswith("/video/") and settings.JITSI_ENABLED:
+            jitsi_origin = f"https://{settings.JITSI_DOMAIN}"
+            response["Content-Security-Policy"] = (
+                "default-src 'self'; base-uri 'self'; object-src 'none'; "
+                f"frame-src 'self' {jitsi_origin}; "
+                "frame-ancestors 'none'; form-action 'self'; "
+                f"img-src 'self' data: blob: {jitsi_origin}; "
+                f"script-src 'self' {jitsi_origin}; "
+                f"connect-src 'self' {jitsi_origin} wss://{settings.JITSI_DOMAIN} blob:; "
+                f"media-src 'self' blob: {jitsi_origin}; worker-src 'self' blob:; "
+                "style-src 'self' 'unsafe-inline'"
+            )
+            response["Permissions-Policy"] = (
+                f'camera=(self "{jitsi_origin}"), '
+                f'microphone=(self "{jitsi_origin}"), '
+                f'display-capture=(self "{jitsi_origin}"), '
+                f'autoplay=(self "{jitsi_origin}")'
+            )
+
         if path.startswith("/appointment/manage/"):
             response["Referrer-Policy"] = "no-referrer"
             response["Cache-Control"] = "private, no-store, no-cache, max-age=0"

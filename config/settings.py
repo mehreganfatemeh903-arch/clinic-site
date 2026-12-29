@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -8,6 +9,11 @@ def env_bool(name, default=False):
     return os.environ.get(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 DEBUG = env_bool("DJANGO_DEBUG", False)
+DEPLOYMENT_ENV = os.environ.get("DEPLOYMENT_ENV", "development" if DEBUG else "production").strip().lower()
+if DEPLOYMENT_ENV not in {"development", "staging", "production"}:
+    raise RuntimeError("DEPLOYMENT_ENV must be development, staging, or production.")
+if not DEBUG and DEPLOYMENT_ENV == "development":
+    raise RuntimeError("DJANGO_DEBUG=True is required for the development deployment environment.")
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if not DEBUG:
@@ -90,6 +96,25 @@ if AI_ASSISTANT_ENABLED:
     if AI_ASSISTANT_TIMEOUT < 3 or AI_ASSISTANT_TIMEOUT > 15:
         raise RuntimeError("AI_ASSISTANT_TIMEOUT must be between 3 and 15 seconds.")
 
+# Self-hosted Jitsi Meet integration. Tokens are issued only after appointment authorization.
+JITSI_ENABLED = env_bool("JITSI_ENABLED", False)
+JITSI_DOMAIN = os.environ.get("JITSI_DOMAIN", "").strip().lower()
+JITSI_APP_ID = os.environ.get("JITSI_APP_ID", "").strip()
+JITSI_APP_SECRET = os.environ.get("JITSI_APP_SECRET", "").strip()
+JITSI_TOKEN_TTL_MINUTES = int(os.environ.get("JITSI_TOKEN_TTL_MINUTES", "30"))
+JITSI_JOIN_BEFORE_MINUTES = int(os.environ.get("JITSI_JOIN_BEFORE_MINUTES", "15"))
+JITSI_JOIN_AFTER_MINUTES = int(os.environ.get("JITSI_JOIN_AFTER_MINUTES", "60"))
+if JITSI_ENABLED:
+    jitsi_url = urlparse("https://" + JITSI_DOMAIN)
+    if not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))+", JITSI_DOMAIN) or jitsi_url.hostname != JITSI_DOMAIN or jitsi_url.netloc != JITSI_DOMAIN:
+        raise RuntimeError("JITSI_DOMAIN must be a hostname only, without scheme, path, or port.")
+    if not JITSI_APP_ID or len(JITSI_APP_SECRET) < 32:
+        raise RuntimeError("Jitsi requires JITSI_APP_ID and a JITSI_APP_SECRET of at least 32 characters.")
+    if not 5 <= JITSI_TOKEN_TTL_MINUTES <= 60:
+        raise RuntimeError("JITSI_TOKEN_TTL_MINUTES must be between 5 and 60.")
+    if not 0 <= JITSI_JOIN_BEFORE_MINUTES <= 60 or not 0 <= JITSI_JOIN_AFTER_MINUTES <= 240:
+        raise RuntimeError("Jitsi appointment join windows are outside the allowed bounds.")
+
 PAYMENT_TEST_MODE = env_bool("PAYMENT_TEST_MODE", False)
 if not DEBUG and PAYMENT_TEST_MODE:
     raise RuntimeError("PAYMENT_TEST_MODE must never be enabled in production.")
@@ -97,8 +122,8 @@ PAYMENT_DEPOSIT_AMOUNT = int(os.environ.get("PAYMENT_DEPOSIT_AMOUNT", "150000"))
 PAYMENT_FULL_AMOUNT = int(os.environ.get("PAYMENT_FULL_AMOUNT", "500000"))
 ZARINPAL_MERCHANT_ID = os.environ.get("ZARINPAL_MERCHANT_ID", "").strip()
 ZARINPAL_SANDBOX = env_bool("ZARINPAL_SANDBOX", False)
-if not DEBUG and ZARINPAL_SANDBOX:
-    raise RuntimeError("ZARINPAL_SANDBOX must be disabled in production.")
+if not DEBUG and DEPLOYMENT_ENV == "production" and ZARINPAL_SANDBOX:
+    raise RuntimeError("ZARINPAL_SANDBOX must be disabled in production; secure staging may use the sandbox gateway.")
 
 KAVENEGAR_API_KEY = os.environ.get("KAVENEGAR_API_KEY", "").strip()
 KAVENEGAR_SENDER = os.environ.get("KAVENEGAR_SENDER", "").strip()
@@ -152,6 +177,8 @@ if not DEBUG:
         raise RuntimeError("Production requires the SMTP email backend; console email is development-only.")
     if not EMAIL_HOST or not DEFAULT_FROM_EMAIL or DEFAULT_FROM_EMAIL.endswith(".invalid"):
         raise RuntimeError("Production SMTP requires a real EMAIL_HOST and DEFAULT_FROM_EMAIL.")
+    if not EMAIL_USE_TLS and not EMAIL_USE_SSL:
+        raise RuntimeError("Production SMTP must use TLS or SSL; unencrypted email transport is forbidden.")
     if bool(EMAIL_HOST_USER) != bool(EMAIL_HOST_PASSWORD):
         raise RuntimeError("Configure both EMAIL_HOST_USER and EMAIL_HOST_PASSWORD, or neither.")
 

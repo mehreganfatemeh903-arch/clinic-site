@@ -13,10 +13,23 @@ from .models import Appointment, Doctor, Payment
 class PatientProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="patient_profile")
     phone = models.CharField(max_length=11, unique=True)
+    # Patient-account email is separately unique at the database layer so concurrent
+    # registrations cannot bypass the form-level duplicate check.
+    email = models.EmailField(max_length=254, unique=True, null=True, blank=True)
     phone_verified_at = models.DateTimeField(null=True, blank=True, help_text="زمان احراز هویت شماره تماس توسط مدیریت؛ تا پیش از آن دسترسی بیمار به سوابق مسدود است.")
     national_id = models.CharField(max_length=10, blank=True)
     birth_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            previous_phone = type(self).objects.filter(pk=self.pk).values_list("phone", flat=True).first()
+            if previous_phone is not None and previous_phone != self.phone:
+                self.phone_verified_at = None
+                update_fields = kwargs.get("update_fields")
+                if update_fields is not None:
+                    kwargs["update_fields"] = set(update_fields) | {"phone_verified_at"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.get_username()} ({self.phone})"
@@ -237,3 +250,18 @@ class ClinicService(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class AppointmentMessage(models.Model):
+    """Private, appointment-scoped text consultation messages; no attachments."""
+    appointment = models.ForeignKey(Appointment, on_delete=models.PROTECT, related_name="messages")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="clinic_messages")
+    body = models.CharField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        indexes = [models.Index(fields=["appointment", "created_at"], name="appt_msg_timeline_idx")]
+
+    def __str__(self):
+        return f"Appointment {self.appointment_id} message {self.pk}"
