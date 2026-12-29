@@ -92,7 +92,7 @@ def patient_portal(request):
     appointments = Appointment.objects.filter(phone=profile.phone).select_related("slot__doctor", "clinic_visit").prefetch_related("payments").order_by("-slot__start")
     invoices = PatientInvoice.objects.filter(appointment__phone=profile.phone).select_related("appointment", "appointment__slot__doctor").order_by("-created_at")
     refunds = RefundRecord.objects.filter(payment__appointment__phone=profile.phone).select_related("payment")
-    return render(request, "booking/patient_portal.html", {"profile": profile, "appointments": appointments, "invoices": invoices, "refunds": refunds, "now": timezone.now()})
+    return render(request, "booking/patient_portal.html", {"profile": profile, "appointments": appointments, "invoices": invoices, "refunds": refunds, "now": timezone.now(), "video_enabled": settings.JITSI_ENABLED})
 
  
 
@@ -361,7 +361,7 @@ def doctor_workspace(request):
                     )
                     message = "یادداشت در پرونده ثبت شد."
     return render(request, "booking/doctor_workspace.html", {
-        "doctor": doctor, "appointments": appointments, "message": message,
+        "doctor": doctor, "appointments": appointments, "message": message, "video_enabled": settings.JITSI_ENABLED,
     })
 
 
