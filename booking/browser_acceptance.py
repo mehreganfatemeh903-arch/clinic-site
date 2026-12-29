@@ -325,10 +325,31 @@ def run_browser_acceptance(doctor_id, weekday):
             else:
                 page.get_by_text("مدیریت نوبت شما").wait_for()
 
-            booked_appointment = Appointment.objects.get(patient_name="Browser Acceptance Patient", phone="09120000000")
-            require(booked_appointment.email == "browser.patient@example.test", "Optional patient email was not saved.")
-            require(booked_appointment.email_notifications_consent, "Explicit email notification consent was not saved.")
-            require(NotificationOutbox.objects.filter(channel="email", recipient=booked_appointment.email).exists(), "Consented email notification was not queued.")
+            def inspect_email_notification_state():
+                try:
+                    booked_appointment = Appointment.objects.get(
+                        patient_name="Browser Acceptance Patient",
+                        phone="09120000000",
+                    )
+                    queued = NotificationOutbox.objects.filter(
+                        channel="email",
+                        recipient=booked_appointment.email,
+                    ).exists()
+                    return (
+                        booked_appointment.email,
+                        booked_appointment.email_notifications_consent,
+                        queued,
+                    )
+                finally:
+                    connections.close_all()
+
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                booked_email, email_consent, email_queued = executor.submit(
+                    inspect_email_notification_state
+                ).result()
+            require(booked_email == "browser.patient@example.test", "Optional patient email was not saved.")
+            require(email_consent, "Explicit email notification consent was not saved.")
+            require(email_queued, "Consented email notification was not queued.")
 
             manage_path = page.locator('a[href^="/appointment/manage/"]').first.get_attribute("href")
             require(bool(manage_path), "Patient appointment-management link was not rendered.")
