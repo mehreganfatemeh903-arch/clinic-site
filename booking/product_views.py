@@ -807,7 +807,7 @@ def appointment_text_chat(request, appointment_id):
             )
         return redirect("appointment_text_chat", appointment_id=appointment.pk)
 
-    messages = AppointmentMessage.objects.filter(appointment=appointment).select_related("sender")[:200]
+    messages = AppointmentMessage.objects.filter(appointment=appointment).select_related("sender").order_by("-created_at", "-pk")[:200]
     return render(request, "booking/appointment_text_chat.html", {
         "appointment": appointment, "messages": messages, "participant_role": participant_role,
     })
