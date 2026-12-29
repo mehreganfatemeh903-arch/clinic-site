@@ -84,6 +84,28 @@ class PatientRegistrationTests(TestCase):
         self.assertEqual(get_user_model().objects.count(), 1)
         self.assertEqual(PatientProfile.objects.count(), 1)
 
+    def test_registration_post_is_rate_limited_per_ip(self):
+        for _ in range(5):
+            response = self.client.post(reverse("patient_register"), {
+                "full_name": "ثبت نام آزمایشی",
+                "phone": "invalid",
+                "email": "rate-limit@example.test",
+                "password1": "Strong-test-password-2026!",
+                "password2": "Strong-test-password-2026!",
+                "consent": "on",
+            }, REMOTE_ADDR="198.51.100.77")
+            self.assertEqual(response.status_code, 400)
+        limited = self.client.post(reverse("patient_register"), {
+            "full_name": "ثبت نام آزمایشی",
+            "phone": "invalid",
+            "email": "rate-limit@example.test",
+            "password1": "Strong-test-password-2026!",
+            "password2": "Strong-test-password-2026!",
+            "consent": "on",
+        }, REMOTE_ADDR="198.51.100.77")
+        self.assertEqual(limited.status_code, 429)
+        self.assertEqual(get_user_model().objects.count(), 0)
+
     def test_authenticated_patient_is_redirected_to_verification_not_duplicate_registration(self):
         user = get_user_model().objects.create_user(
             username="09123334444",
