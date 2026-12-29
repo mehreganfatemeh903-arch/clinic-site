@@ -62,6 +62,16 @@ jobs:
           assert settings.PAYMENT_TEST_MODE is False
           assert settings.EMAIL_USE_TLS or settings.EMAIL_USE_SSL
           call_command("check")
+          import subprocess, sys
+          insecure_env = os.environ.copy()
+          insecure_env["EMAIL_USE_TLS"] = "False"
+          insecure_env["EMAIL_USE_SSL"] = "False"
+          rejected = subprocess.run(
+              [sys.executable, "-c", "import config.settings"],
+              env=insecure_env, capture_output=True, text=True,
+          )
+          assert rejected.returncode != 0
+          assert "must use TLS or SSL" in rejected.stderr
           PY
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py collectstatic --noinput
