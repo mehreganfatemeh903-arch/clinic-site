@@ -49,6 +49,7 @@ def patient_register(request):
                     profile = PatientProfile.objects.create(
                         user=user,
                         phone=form.cleaned_data["phone"],
+                        email=form.cleaned_data["email"],
                     )
                     AuditEvent.objects.create(
                         action="patient_account_created",
