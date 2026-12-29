@@ -180,3 +180,107 @@ class FinanceLedgerTests(TestCase):
         }).status_code, 302)
         refund.refresh_from_db()
         self.assertEqual(refund.status, "refunded")
+
+
+class ClinicalNoteAccessTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        from booking.product_models import ClinicVisit
+
+        User = get_user_model()
+        doctor_group, _ = Group.objects.get_or_create(name="Clinic Doctor")
+        reception_group, _ = Group.objects.get_or_create(name="Clinic Reception")
+        self.doctor_user = User.objects.create_user(
+            username="record-doctor", password="Strong-Test-Password-123!"
+        )
+        self.doctor_user.groups.add(doctor_group)
+        self.doctor = Doctor.objects.create(
+            name="پزشک پرونده", specialty="آزمون", user=self.doctor_user
+        )
+        self.other_user = User.objects.create_user(
+            username="record-other-doctor", password="Strong-Test-Password-123!"
+        )
+        self.other_user.groups.add(doctor_group)
+        self.other_doctor = Doctor.objects.create(
+            name="پزشک ارجاع‌گیرنده", specialty="آزمون", user=self.other_user
+        )
+        self.reception = User.objects.create_user(
+            username="record-reception", password="Strong-Test-Password-123!"
+        )
+        self.reception.groups.add(reception_group)
+        self.patient = User.objects.create_user(
+            username="record-patient", password="Strong-Test-Password-123!"
+        )
+        slot = Slot.objects.create(
+            doctor=self.doctor, start=timezone.now() + timedelta(days=1)
+        )
+        self.appointment = Appointment.objects.create(
+            slot=slot, patient_name="بیمار آزمایشی", phone="09121112222"
+        )
+        self.client = Client()
+
+    def test_only_assigned_doctor_can_create_and_read_notes(self):
+        from booking.product_models import VisitNote
+
+        self.client.force_login(self.doctor_user)
+        response = self.client.post("/doctor/", {
+            "appointment": self.appointment.pk,
+            "diagnosis": "یادداشت آزمون",
+            "note": "محتوای محرمانه آزمون",
+        })
+        self.assertEqual(response.status_code, 200)
+        note = VisitNote.objects.get(appointment=self.appointment)
+        self.assertEqual(note.doctor, self.doctor)
+        self.assertEqual(note.author, self.doctor_user)
+        self.assertContains(response, "محتوای محرمانه آزمون")
+
+        self.client.force_login(self.other_user)
+        response = self.client.get("/doctor/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "بیمار آزمایشی")
+        self.assertNotContains(response, "محتوای محرمانه آزمون")
+
+    def test_reception_and_patient_cannot_open_doctor_workspace(self):
+        for user in (self.reception, self.patient):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get("/doctor/").status_code, 403)
+
+    def test_referral_moves_note_access_to_receiving_doctor(self):
+        from booking.product_models import ClinicVisit, VisitNote
+
+        ClinicVisit.objects.create(
+            appointment=self.appointment, referred_to=self.other_doctor
+        )
+        self.client.force_login(self.doctor_user)
+        denied = self.client.post("/doctor/", {
+            "appointment": self.appointment.pk, "note": "نباید ثبت شود",
+        })
+        self.assertEqual(denied.status_code, 403)
+        self.assertFalse(VisitNote.objects.filter(appointment=self.appointment).exists())
+
+        self.client.force_login(self.other_user)
+        allowed = self.client.post("/doctor/", {
+            "appointment": self.appointment.pk, "note": "یادداشت پزشک ارجاع‌گیرنده",
+        })
+        self.assertEqual(allowed.status_code, 200)
+        note = VisitNote.objects.get(appointment=self.appointment)
+        self.assertEqual(note.doctor, self.other_doctor)
+
+    def test_finalized_visit_rejects_another_note(self):
+        from booking.product_models import ClinicVisit, VisitNote
+
+        self.client.force_login(self.doctor_user)
+        response = self.client.post("/doctor/", {
+            "appointment": self.appointment.pk,
+            "note": "یادداشت نهایی",
+            "is_final": "yes",
+        })
+        self.assertEqual(response.status_code, 200)
+        visit = ClinicVisit.objects.get(appointment=self.appointment)
+        self.assertEqual(visit.status, "completed")
+        self.assertEqual(VisitNote.objects.filter(appointment=self.appointment).count(), 1)
+
+        self.client.post("/doctor/", {
+            "appointment": self.appointment.pk, "note": "تلاش برای ثبت دوباره",
+        })
+        self.assertEqual(VisitNote.objects.filter(appointment=self.appointment).count(), 1)
