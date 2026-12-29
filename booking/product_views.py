@@ -72,27 +72,34 @@ def patient_phone_verification(request):
             message = "ارسال کد خودکار هنوز برای این مرکز پیکربندی نشده است؛ مدیریت مرکز باید شماره را پس از بررسی مستقل احراز کند."
             status = 503
         elif action == "send_code":
-            recent_sends = PatientPhoneVerificationCode.objects.filter(
-                profile=profile,
-                created_at__gte=now - timedelta(minutes=15),
-            ).count()
-            if recent_sends >= 3:
-                message = "برای دریافت کد، محدودیت موقت ارسال فعال شده است. کمی بعد دوباره تلاش کنید."
-                status = 429
-            else:
-                code = f"{secrets.randbelow(900000) + 100000:06d}"
-                with transaction.atomic():
+            code = None
+            target_phone = ""
+            # Serialize sends per patient so simultaneous requests cannot bypass
+            # the per-profile quota or leave multiple active OTPs.
+            with transaction.atomic():
+                locked_profile = PatientProfile.objects.select_for_update().get(pk=profile.pk)
+                recent_sends = PatientPhoneVerificationCode.objects.filter(
+                    profile=locked_profile,
+                    created_at__gte=now - timedelta(minutes=15),
+                ).count()
+                if recent_sends >= 3:
+                    message = "برای دریافت کد، محدودیت موقت ارسال فعال شده است. کمی بعد دوباره تلاش کنید."
+                    status = 429
+                else:
+                    code = f"{secrets.randbelow(900000) + 100000:06d}"
+                    target_phone = locked_profile.phone
                     PatientPhoneVerificationCode.objects.filter(
-                        profile=profile, consumed_at__isnull=True
+                        profile=locked_profile, consumed_at__isnull=True
                     ).update(consumed_at=now)
                     verification = PatientPhoneVerificationCode.objects.create(
-                        profile=profile,
-                        phone=profile.phone,
+                        profile=locked_profile,
+                        phone=target_phone,
                         code_hash=make_password(code),
                         expires_at=now + timedelta(minutes=5),
                     )
+            if code is not None:
                 try:
-                    send_verification_code(profile.phone, code)
+                    send_verification_code(target_phone, code)
                 except SmsProviderError:
                     verification.consumed_at = timezone.now()
                     verification.save(update_fields=["consumed_at"])
@@ -108,43 +115,43 @@ def patient_phone_verification(request):
                 message = "کد تأیید باید شش رقم باشد."
                 status = 400
             else:
-                verification = PatientPhoneVerificationCode.objects.filter(
-                    profile=profile,
-                    phone=profile.phone,
-                    consumed_at__isnull=True,
-                    expires_at__gt=now,
-                    attempts__lt=5,
-                ).order_by("-created_at").first()
-                if not verification:
-                    message = "کد فعالی پیدا نشد یا مهلت آن پایان یافته است. کد تازه درخواست کنید."
-                    status = 400
-                else:
-                    with transaction.atomic():
-                        verification = PatientPhoneVerificationCode.objects.select_for_update().get(pk=verification.pk)
-                        if verification.consumed_at or verification.expires_at <= now or verification.attempts >= 5:
-                            message = "کد فعال نیست یا مهلت آن پایان یافته است."
-                            status = 400
-                        else:
-                            verification.attempts += 1
-                            if check_password(code, verification.code_hash):
-                                verification.consumed_at = now
-                                locked_profile = PatientProfile.objects.select_for_update().get(pk=profile.pk)
-                                locked_profile.phone_verified_at = now
-                                locked_profile.save(update_fields=["phone_verified_at"])
-                                AuditEvent.objects.create(
-                                    action="patient_phone_verified",
-                                    actor_label=request.user.get_username()[:100],
-                                    details={"patient_profile_id": profile.pk, "method": "kavenegar_otp"},
-                                )
-                                verification.save(update_fields=["attempts", "consumed_at"])
-                                return redirect("patient_portal")
-                            verification.save(update_fields=["attempts"])
-                            message = "کد واردشده صحیح نیست."
-                            if verification.attempts >= 5:
-                                verification.consumed_at = now
-                                verification.save(update_fields=["consumed_at"])
-                                message = "تعداد تلاش‌های مجاز تمام شد؛ کد تازه درخواست کنید."
-                            status = 400
+                with transaction.atomic():
+                    # Use the same lock order as send_code (profile, then OTP)
+                    # to avoid races and lock-order inversions.
+                    locked_profile = PatientProfile.objects.select_for_update().get(pk=profile.pk)
+                    verification = PatientPhoneVerificationCode.objects.select_for_update().filter(
+                        profile=locked_profile,
+                        phone=locked_profile.phone,
+                        consumed_at__isnull=True,
+                        expires_at__gt=now,
+                        attempts__lt=5,
+                    ).order_by("-created_at").first()
+                    if not verification:
+                        message = "کد فعالی پیدا نشد یا مهلت آن پایان یافته است. کد تازه درخواست کنید."
+                        status = 400
+                    elif verification.consumed_at or verification.expires_at <= now or verification.attempts >= 5:
+                        message = "کد فعال نیست یا مهلت آن پایان یافته است."
+                        status = 400
+                    else:
+                        verification.attempts += 1
+                        if check_password(code, verification.code_hash):
+                            verification.consumed_at = now
+                            locked_profile.phone_verified_at = now
+                            locked_profile.save(update_fields=["phone_verified_at"])
+                            AuditEvent.objects.create(
+                                action="patient_phone_verified",
+                                actor_label=request.user.get_username()[:100],
+                                details={"patient_profile_id": profile.pk, "method": "kavenegar_otp"},
+                            )
+                            verification.save(update_fields=["attempts", "consumed_at"])
+                            return redirect("patient_portal")
+                        verification.save(update_fields=["attempts"])
+                        message = "کد واردشده صحیح نیست."
+                        if verification.attempts >= 5:
+                            verification.consumed_at = now
+                            verification.save(update_fields=["consumed_at"])
+                            message = "تعداد تلاش‌های مجاز تمام شد؛ کد تازه درخواست کنید."
+                        status = 400
         else:
             message = "درخواست نامعتبر است."
             status = 400
