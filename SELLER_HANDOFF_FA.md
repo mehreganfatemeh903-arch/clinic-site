@@ -47,7 +47,7 @@
 | SSL/HTTPS | گواهی معتبر و تمدید خودکار | نیازمند پیکربندی مقصد |
 | PostgreSQL | پایگاه داده پایدار و backup | پشتیبانی production موجود |
 | Redis | سرویس مشترک برای cache/rate-limit | نیازمند پیکربندی مقصد |
-| ایمیل | SMTP و حساب فرستنده | تنظیمات موجود، نیازمند اعتبارنامه |
+| ایمیل | SMTP و حساب فرستنده | Outbox و ارسال اعلان نوبت با رضایت اختیاری پیاده‌سازی شده؛ نیازمند اعتبارنامه SMTP مشتری |
 | زرین‌پال | Merchant ID و callback HTTPS | adapter و verify سمت سرور موجود |
 | Kavenegar | API key، اعتبار پنل، sender و template تأییدشده | SMS و OTP موجود |
 | AI | API key، نام مدل و endpoint HTTPS | اختیاری، پیش‌فرض خاموش |
