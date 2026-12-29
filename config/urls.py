@@ -13,6 +13,7 @@ urlpatterns = [
     path("favicon.ico", RedirectView.as_view(url="/static/booking/favicon.svg", permanent=True), name="favicon"),
     path("healthz/", views.healthz, name="healthz"),
     path("admin/", admin.site.urls),
+    path("accounts/patient/register/", product_views.patient_register, name="patient_register"),
     path("accounts/login/", ClinicLoginView.as_view(), name="login"),
     path(
         "accounts/password_reset/",
