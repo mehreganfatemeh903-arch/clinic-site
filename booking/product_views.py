@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 import csv
 import os
 import secrets
@@ -212,16 +212,34 @@ def patient_phone_verification(request):
 @login_required
 @never_cache
 @require_http_methods(["GET", "POST"])
+def _local_day_bounds(day=None):
+    """Return timezone-aware half-open bounds for a local calendar day."""
+    day = day or timezone.localdate()
+    current_tz = timezone.get_current_timezone()
+    day_start = timezone.make_aware(datetime.combine(day, time.min), current_tz)
+    day_end = timezone.make_aware(
+        datetime.combine(day + timedelta(days=1), time.min),
+        current_tz,
+    )
+    return day_start, day_end
+
+
 def reception_queue(request):
     if _role(request.user) not in {"admin", "reception"}:
         return HttpResponseForbidden("دسترسی پذیرش مجاز نیست.")
     today = timezone.localdate()
-    todays_appointments = Appointment.objects.filter(slot__start__date=today, cancelled=False)
+    day_start, day_end = _local_day_bounds(today)
+    todays_appointments = Appointment.objects.filter(
+        slot__start__gte=day_start,
+        slot__start__lt=day_end,
+        cancelled=False,
+    )
     for appointment in todays_appointments.iterator():
         ClinicVisit.objects.get_or_create(appointment=appointment)
     visits = (
         ClinicVisit.objects.filter(
-            appointment__slot__start__date=today,
+            appointment__slot__start__gte=day_start,
+            appointment__slot__start__lt=day_end,
             appointment__cancelled=False,
         )
         .annotate(status_order=Case(
@@ -243,7 +261,8 @@ def reception_queue(request):
             with transaction.atomic():
                 visit = get_object_or_404(
                     ClinicVisit.objects.select_for_update().select_related("appointment").filter(
-                        appointment__slot__start__date=today,
+                        appointment__slot__start__gte=day_start,
+            appointment__slot__start__lt=day_end,
                         appointment__cancelled=False,
                     ),
                     pk=request.POST.get("visit"),
