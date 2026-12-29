@@ -99,3 +99,84 @@ class FinanceLedgerTests(TestCase):
         invoice = PatientInvoice.objects.get(appointment=self.appointment)
         self.assertEqual(invoice.paid_amount, 0)
         self.assertEqual(invoice.balance, 400000)
+
+
+    def test_refund_request_is_post_only_and_limited_to_verified_owner(self):
+        from booking.product_models import PatientProfile
+
+        patient = get_user_model().objects.create_user(
+            username="refund-owner", email="refund-owner@example.test",
+            password="Strong-Test-Password-123!"
+        )
+        PatientProfile.objects.create(
+            user=patient, phone=self.appointment.phone, phone_verified_at=timezone.now()
+        )
+        payment = Payment.objects.create(
+            appointment=self.appointment, mode="full", amount=500000, status="paid"
+        )
+        self.client.force_login(patient)
+        url = f"/finance/payments/{payment.pk}/refund/"
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url, {"amount": 200000, "reason": "درخواست آزمایشی"}).status_code, 302)
+        self.assertEqual(RefundRecord.objects.filter(payment=payment, status="requested").count(), 1)
+
+    def test_refund_requests_cannot_exceed_paid_amount_or_access_another_patient_payment(self):
+        from booking.product_models import PatientProfile
+
+        payment = Payment.objects.create(
+            appointment=self.appointment, mode="full", amount=500000, status="paid"
+        )
+        patient = get_user_model().objects.create_user(
+            username="refund-other", email="refund-other@example.test",
+            password="Strong-Test-Password-123!"
+        )
+        PatientProfile.objects.create(
+            user=patient, phone="09129999999", phone_verified_at=timezone.now()
+        )
+        self.client.force_login(patient)
+        url = f"/finance/payments/{payment.pk}/refund/"
+        self.assertEqual(self.client.post(url, {"amount": 100000, "reason": "درخواست"}).status_code, 404)
+
+        owner = get_user_model().objects.create_user(
+            username="refund-real-owner", email="refund-real-owner@example.test",
+            password="Strong-Test-Password-123!"
+        )
+        PatientProfile.objects.create(
+            user=owner, phone=self.appointment.phone, phone_verified_at=timezone.now()
+        )
+        self.client.force_login(owner)
+        self.assertEqual(self.client.post(url, {"amount": 300000, "reason": "بخش اول"}).status_code, 302)
+        self.assertEqual(self.client.post(url, {"amount": 250000, "reason": "بخش دوم"}).status_code, 403)
+        self.assertEqual(
+            sum(RefundRecord.objects.filter(payment=payment).values_list("amount", flat=True)),
+            300000,
+        )
+
+    def test_refund_processing_requires_admin_and_explicit_external_confirmation(self):
+        payment = Payment.objects.create(
+            appointment=self.appointment, mode="full", amount=250000, status="paid"
+        )
+        refund = RefundRecord.objects.create(payment=payment, amount=100000, reason="درخواست آزمون")
+        patient = get_user_model().objects.create_user(
+            username="refund-unauthorized", email="refund-unauthorized@example.test",
+            password="Strong-Test-Password-123!"
+        )
+        self.client.force_login(patient)
+        self.assertEqual(self.client.post(
+            f"/finance/refunds/{refund.pk}/process/", {"action": "approve"}
+        ).status_code, 403)
+
+        self.client.force_login(self.admin)
+        url = f"/finance/refunds/{refund.pk}/process/"
+        self.assertEqual(self.client.post(url, {"action": "mark_refunded"}).status_code, 403)
+        self.assertEqual(self.client.post(url, {
+            "action": "approve", "processor_note": "تأیید مدیر"
+        }).status_code, 302)
+        refund.refresh_from_db()
+        self.assertEqual(refund.status, "approved")
+        self.assertEqual(self.client.post(url, {
+            "action": "mark_refunded", "external_confirmed": "yes",
+            "processor_note": "تأیید انتقال بیرونی"
+        }).status_code, 302)
+        refund.refresh_from_db()
+        self.assertEqual(refund.status, "refunded")
