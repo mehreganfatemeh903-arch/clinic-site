@@ -1,0 +1,162 @@
+# راهنمای استقرار استاندارد آرامان با Docker
+
+این راهنما مسیر استقرار تکرارپذیر را برای یک کلینیک در هر سرور مستقل تعریف می‌کند. کد، PostgreSQL، Redis، worker اعلان و HTTPS در بسته آماده شده‌اند؛ دامنه، سرور، ایمیل، پیامک و درگاه واقعی را خریدار/کلینیک تهیه و به نرم‌افزار متصل می‌کند.
+
+## پیش‌نیازهای زیرساخت مشتری
+
+- سرور Linux پشتیبانی‌شده با Docker Engine و Docker Compose v2.
+- دامنه‌ای که رکورد DNS آن به IP سرور اشاره کند.
+- دسترسی ورودی TCP روی پورت‌های 80 و 443؛ Caddy گواهی TLS را خودکار دریافت و تمدید می‌کند.
+- یک حساب SMTP و در صورت نیاز، اعتبارنامه Kavenegar و زرین‌پال.
+- فضای ذخیره‌سازی پایدار برای volume پایگاه داده و مقصد پشتیبان‌گیری جداگانه.
+
+## ۱. آماده‌سازی فایل اسرار
+
+برای محیط عملیاتی فایل نمونه را کپی کنید و فقط روی سرور آن را ویرایش کنید:
+
+```sh
+cp .env.production.example .env.production
+chmod 600 .env.production
+openssl rand -hex 32
+```
+
+خروجی تصادفی اول را برای `DJANGO_SECRET_KEY` و خروجی جداگانه را برای `POSTGRES_PASSWORD` قرار دهید. گذرواژه PostgreSQL را به‌صورت hex نگه دارید تا در URL اتصال نیاز به escape نداشته باشد.
+
+مقادیر زیر باید با اطلاعات واقعی خریدار جایگزین شوند:
+
+- `DOMAIN`، `DJANGO_ALLOWED_HOSTS` و `DJANGO_CSRF_TRUSTED_ORIGINS`.
+- `ACME_EMAIL` برای اطلاع‌رسانی گواهی TLS.
+- `EMAIL_HOST`، `DEFAULT_FROM_EMAIL` و در صورت نیاز نام کاربری/گذرواژه SMTP.
+- نام رسمی، رنگ، لوگو، تلفن، ایمیل، نشانی، ساعات و پیوندهای واقعی کلینیک.
+- `ZARINPAL_MERCHANT_ID` و اطلاعات Kavenegar فقط اگر کلینیک آن سرویس‌ها را خریداری و فعال می‌کند.
+
+در Production حتماً:
+- `DEPLOYMENT_ENV=production`
+- `DJANGO_DEBUG=False`
+- `PAYMENT_TEST_MODE=False`
+- `ZARINPAL_SANDBOX=False`
+- `AI_ASSISTANT_ENABLED=False` مگر اینکه مالک کلینیک ارائه‌دهنده و سیاست پردازش AI را جداگانه تأیید کرده باشد.
+
+هیچ فایل `.env.production` یا secret را به Git، ایمیل عمومی یا مخزن پشتیبانی اضافه نکنید.
+
+## ۲. اجرای اولیه Production
+
+ابتدا پیکربندی Compose را اعتبارسنجی و تصویر را بسازید:
+
+```sh
+ENV_FILE_PATH=.env.production docker compose --env-file .env.production config --quiet
+docker compose --env-file .env.production build
+docker compose --env-file .env.production up -d db redis
+```
+
+پس از سالم‌شدن PostgreSQL و Redis، migrationها را آگاهانه اجرا کنید؛ migration به‌صورت خودکار و پنهانی در زمان شروع وب‌سرور اجرا نمی‌شود:
+
+```sh
+docker compose --env-file .env.production run --rm --no-deps --entrypoint python web manage.py migrate --noinput
+docker compose --env-file .env.production run --rm --no-deps --entrypoint python web manage.py setup_clinic_roles
+docker compose --env-file .env.production run --rm --no-deps --entrypoint python web manage.py createsuperuser
+```
+
+سپس سرویس‌ها را بالا بیاورید:
+
+```sh
+ENV_FILE_PATH=.env.production docker compose --env-file .env.production up -d
+docker compose --env-file .env.production ps
+docker compose --env-file .env.production logs --tail=100 web worker caddy
+docker compose --env-file .env.production exec web python manage.py check --deploy
+```
+
+وب‌سرویس هنگام شروع `collectstatic` را اجرا می‌کند. worker اعلان‌ها را به‌طور پیوسته پردازش می‌کند. Caddy فقط پس از سالم‌شدن وب‌سرویس شروع به proxy می‌کند.
+
+آزمون سلامت داخلی:
+```sh
+curl -fsS https://YOUR_REAL_DOMAIN/healthz/
+```
+
+`/healthz/` اتصال پایگاه داده و cache را بررسی می‌کند؛ جایگزین مانیتورینگ کامل یا آزمون تراکنش بانکی نیست.
+
+## ۳. محیط Staging و آزمایش درگاه
+
+پیش از ورود داده واقعی، یک سرور/محیط Staging مستقل با پایگاه داده و volume جداگانه بسازید. از داده ساختگی استفاده کنید و اطلاعات بیمار واقعی را از Production کپی نکنید.
+
+```sh
+cp .env.staging.example .env.staging
+chmod 600 .env.staging
+```
+
+در فایل Staging، دامنه و DNS آزمایشی، کلیدها، گذرواژه پایگاه داده و SMTP آزمایشی را جداگانه تنظیم کنید. این مقادیر باید برقرار باشند:
+
+- `DEPLOYMENT_ENV=staging`
+- `DJANGO_DEBUG=False`
+- `PAYMENT_TEST_MODE=False`
+- `ZARINPAL_SANDBOX=True`
+- `ZARINPAL_MERCHANT_ID` با شناسه Sandbox مشتری.
+
+برای جلوگیری از برخورد نام volumeها، از project name مستقل استفاده کنید:
+
+```sh
+ENV_FILE_PATH=.env.staging docker compose --env-file .env.staging -p araman-staging config --quiet
+ENV_FILE_PATH=.env.staging docker compose --env-file .env.staging -p araman-staging build
+ENV_FILE_PATH=.env.staging docker compose --env-file .env.staging -p araman-staging up -d db redis
+ENV_FILE_PATH=.env.staging docker compose --env-file .env.staging -p araman-staging run --rm --no-deps --entrypoint python web manage.py migrate --noinput
+ENV_FILE_PATH=.env.staging docker compose --env-file .env.staging -p araman-staging run --rm --no-deps --entrypoint python web manage.py setup_clinic_roles
+ENV_FILE_PATH=.env.staging docker compose --env-file .env.staging -p araman-staging run --rm --no-deps --entrypoint python web manage.py createsuperuser
+ENV_FILE_PATH=.env.staging docker compose --env-file .env.staging -p araman-staging up -d
+```
+
+پس از آن، درگاه Sandbox، callback و verify سمت سرور را با تراکنش‌های آزمایشی کنترل‌شده بررسی کنید. درگاه Mock فقط برای توسعه و CI است؛ در Staging امن نیز `PAYMENT_TEST_MODE=False` باقی می‌ماند. برای پیامک، فقط شماره‌های آزمایشی تحت کنترل کلینیک را استفاده کنید.
+
+پس از پذیرش Staging، Production باید با دامنه، پایگاه داده، کلیدها و اعتبارنامه‌های جداگانه ساخته شود؛ پایگاه داده Staging را به Production منتقل نکنید.
+
+## ۴. پشتیبان‌گیری و بازیابی
+
+ساخت backup پایگاه داده:
+
+```sh
+sh docker/backup.sh
+```
+
+فایل dump و checksum در پوشه `backups/` ساخته می‌شوند. فرمان را با cron یا زمان‌بند میزبان به‌صورت روزانه اجرا کنید و نسخه پشتیبان را به مقصد جداگانه، رمزگذاری‌شده و خارج از سرور انتقال دهید. نگهداری backup روی همان دیسک سرور به‌تنهایی کافی نیست.
+
+بررسی checksum و بازیابی آزمایشی به پایگاه داده جداگانه:
+
+```sh
+sha256sum -c backups/araman-YYYYMMDDTHHMMSSZ.dump.sha256
+sh docker/restore-to-new-db.sh backups/araman-YYYYMMDDTHHMMSSZ.dump
+```
+
+اسکریپت بازیابی، پایگاه داده فعال را overwrite نمی‌کند؛ دیتابیس جدیدی با پیشوند `araman_restore_` می‌سازد تا بتوانید محتوا و سلامت آن را بررسی کنید. آزمون بازیابی باید به‌صورت دوره‌ای و مستند انجام شود.
+
+برای توقف سرویس‌ها از `docker compose down` استفاده کنید؛ از `docker compose down -v` استفاده نکنید، چون volumeهای پایدار را حذف می‌کند.
+
+## ۵. راه‌اندازی محتوای کلینیک
+
+پس از ساخت مدیر:
+- پزشکان و پروفایل‌های واقعی را در پنل مدیریت وارد کنید.
+- حساب پزشک را به پروفایل Doctor متصل و نقش صحیح را اختصاص دهید.
+- کاربران پذیرش را به گروه Clinic Reception اضافه کنید.
+- خدمات، قیمت‌ها، ساعات، مرخصی و ظرفیت‌های واقعی را تنظیم کنید.
+- اطلاعات تماس، لوگو و شبکه‌های اجتماعی را فقط پس از تأیید مالک وارد کنید.
+
+در Production از فرمان‌های seed داده نمایشی استفاده نکنید. حساب مدیر، پزشکان و اطلاعات کلینیک باید واقعی و با تأیید مشتری ایجاد شوند.
+
+## ۶. اتصال سرویس‌های پولی مشتری
+
+| سرویس | پیش‌نیاز فعال‌سازی |
+|---|---|
+| دامنه و HTTPS | دامنه مشتری، DNS صحیح و دسترسی پورت 80/443؛ TLS توسط Caddy خودکار است |
+| PostgreSQL و Redis | در Compose آماده و دارای volume پایدار |
+| ایمیل | SMTP واقعی و فرستنده تأییدشده؛ اعلان ایمیل بیمار فقط با رضایت مستقل |
+| پیامک و OTP | Kavenegar API key، sender و template تأییدشده |
+| پرداخت نوبت/فاکتور راه‌اندازی | Merchant ID مشتری؛ ابتدا آزمون Sandbox در Staging، سپس Production با Sandbox خاموش |
+| AI راهنمای سایت | اختیاری و پیش‌فرض خاموش؛ API key/model و تأیید سیاست پردازش داده لازم است |
+
+هیچ کلید یا حساب سرویس از طرف فروشنده تأمین نمی‌شود. فعال‌سازی هر سرویس پس از خرید، به اطلاعات و قرارداد مشتری وابسته است.
+
+## ۷. به‌روزرسانی نسخه
+
+قبل از به‌روزرسانی، backup معتبر بگیرید. سپس نسخه کد را دریافت، image را بسازید، migration را جداگانه اجرا و سرویس‌ها را restart کنید. پس از هر به‌روزرسانی، health check، ورود نقش‌ها، رزرو، worker و callback پرداخت را در Staging بررسی کنید.
+
+## مرز تحویل
+
+این بسته، مسیر نصب تکرارپذیر و اجزای عملیاتی را آماده می‌کند؛ اما اجرای موفق روی سرور مشتری، صدور گواهی، پذیرش SMTP، تحویل پیامک، تراکنش بانکی، بازیابی واقعی backup و تأیید امنیتی فقط پس از اجرای آزمون روی زیرساخت و اعتبارنامه‌های همان مشتری قابل امضاست. محصول EHR یا سامانه تشخیص پزشکی نیست و تماس تصویری داخلی ارائه نمی‌کند.
