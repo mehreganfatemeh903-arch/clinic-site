@@ -18,12 +18,12 @@
       <p><strong>شماره ثبت‌شده:</strong> <bdi dir="ltr">{{ phone_display }}</bdi></p>
       {% if message %}<p class="notice" role="status" aria-live="polite">{{ message }}</p>{% endif %}
       {% if verification_enabled %}
-        <form method="post" class="staff-section">
+        <form method="post" action="{% url 'patient_phone_verification' %}" class="staff-section">
           {% csrf_token %}
           <input type="hidden" name="action" value="send_code">
           <button class="btn pri" type="submit">ارسال کد تأیید پیامکی</button>
         </form>
-        <form method="post" class="staff-section">
+        <form method="post" action="{% url 'patient_phone_verification' %}" class="staff-section">
           {% csrf_token %}
           <input type="hidden" name="action" value="verify_code">
           <label for="verification-code">کد شش‌رقمی پیامک‌شده</label>
