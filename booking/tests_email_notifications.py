@@ -99,6 +99,24 @@ class AppointmentEmailNotificationTests(TestCase):
         EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
         EMAIL_HOST="smtp.example.test",
     )
+    @patch("booking.management.commands.process_notifications.send_mail", return_value=0)
+    def test_notification_worker_does_not_mark_zero_accepted_emails_as_sent(self, send_mail_mock):
+        item = NotificationOutbox.objects.create(
+            channel="email",
+            recipient="patient@example.test",
+            subject="یادآوری نوبت",
+            body="پیام آزمایشی",
+        )
+        call_command("process_notifications", limit=10)
+        send_mail_mock.assert_called_once()
+        item.refresh_from_db()
+        self.assertEqual(item.status, "pending")
+        self.assertIn("did not accept", item.last_error)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST="smtp.example.test",
+    )
     @patch("booking.management.commands.process_notifications.send_mail", side_effect=RuntimeError("SMTP unavailable"))
     def test_notification_worker_retries_email_after_smtp_failure(self, send_mail_mock):
         item = NotificationOutbox.objects.create(
