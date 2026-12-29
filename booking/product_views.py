@@ -607,7 +607,22 @@ def process_refund(request, refund_id):
     action = request.POST.get("action")
     note = request.POST.get("processor_note", "").strip()[:500]
     with transaction.atomic():
-        refund = get_object_or_404(RefundRecord.objects.select_for_update().select_related("payment"), pk=refund_id)
+        # Keep the same lock order as request_refund: payment first, refund second.
+        # This serializes all refund transitions for one payment and prevents
+        # concurrent invoice refreshes from observing partial refund totals.
+        payment_id = RefundRecord.objects.filter(pk=refund_id).values_list("payment_id", flat=True).first()
+        if payment_id is None:
+            from django.http import Http404
+            raise Http404
+        payment = get_object_or_404(
+            Payment.objects.select_for_update().select_related("invoice"),
+            pk=payment_id,
+        )
+        refund = get_object_or_404(
+            RefundRecord.objects.select_for_update(),
+            pk=refund_id,
+            payment_id=payment.pk,
+        )
         if refund.status != "requested" and action in {"approve", "reject"}:
             return HttpResponseForbidden("این درخواست قبلاً تعیین تکلیف شده است.")
         if action == "approve":
@@ -624,15 +639,15 @@ def process_refund(request, refund_id):
         refund.processor_note = note
         refund.processed_at = timezone.now()
         refund.save(update_fields=["status", "processed_by", "processor_note", "processed_at"])
-        if refund.payment.invoice_id:
-            refund.payment.invoice.refresh_payment_status()
+        if payment.invoice_id:
+            payment.invoice.refresh_payment_status()
         audit_action = {
             "approve": "refund_approved",
             "reject": "refund_rejected",
             "mark_refunded": "refund_completed",
         }[action]
         AuditEvent.objects.create(
-            action=audit_action, payment=refund.payment,
+            action=audit_action, payment=payment,
             actor_label=request.user.get_username()[:100],
             details={"refund_id": refund.pk, "amount": refund.amount},
         )
