@@ -56,6 +56,12 @@ class VideoRoomAuthorizationTests(TestCase):
         self.assertTrue(self.decode(response.context["meeting"]["token"])["context"]["user"]["moderator"])
         self.assertEqual(response.context["meeting"]["back_url"], "/doctor/")
 
+    def test_unverified_patient_cannot_receive_a_meeting_token(self):
+        self.profile.phone_verified_at = None
+        self.profile.save(update_fields=["phone_verified_at"])
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
     def test_patient_with_different_phone_is_denied(self):
         self.profile.phone = "09129999999"
         self.profile.save(update_fields=["phone"])
