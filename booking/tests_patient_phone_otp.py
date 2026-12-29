@@ -84,6 +84,24 @@ class PatientPhoneOtpTests(TestCase):
         self.profile.refresh_from_db()
         self.assertIsNone(self.profile.phone_verified_at)
 
+    @override_settings(
+        KAVENEGAR_API_KEY="test-api-key",
+        KAVENEGAR_VERIFY_TEMPLATE="patient-verify",
+    )
+    @patch("booking.product_views.send_verification_code")
+    def test_code_sent_to_old_phone_cannot_verify_a_changed_profile_phone(self, send_code):
+        self.client.post(self.otp_url(), {"action": "send_code"})
+        old_code = send_code.call_args.args[1]
+        self.profile.phone = "09120000001"
+        self.profile.save(update_fields=["phone"])
+        response = self.client.post(self.otp_url(), {
+            "action": "verify_code",
+            "code": old_code,
+        })
+        self.assertEqual(response.status_code, 400)
+        self.profile.refresh_from_db()
+        self.assertIsNone(self.profile.phone_verified_at)
+
     def test_expired_code_cannot_verify_phone(self):
         PatientPhoneVerificationCode.objects.create(
             profile=self.profile,
