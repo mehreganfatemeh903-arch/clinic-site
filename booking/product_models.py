@@ -250,3 +250,18 @@ class ClinicService(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class AppointmentMessage(models.Model):
+    """Private, appointment-scoped text consultation messages; no attachments."""
+    appointment = models.ForeignKey(Appointment, on_delete=models.PROTECT, related_name="messages")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="clinic_messages")
+    body = models.CharField(max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        indexes = [models.Index(fields=["appointment", "created_at"], name="appt_msg_timeline_idx")]
+
+    def __str__(self):
+        return f"Appointment {self.appointment_id} message {self.pk}"
