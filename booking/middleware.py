@@ -92,6 +92,29 @@ class RequestSecurityMiddleware:
         for name, value in headers.items():
             if name not in response:
                 response[name] = value
+
+        # The default site policy intentionally denies camera/microphone and
+        # third-party frames. A Jitsi room is the sole exception, and only
+        # when the self-hosted meeting service is explicitly enabled.
+        if path.startswith("/appointments/") and path.endswith("/video/") and settings.JITSI_ENABLED:
+            jitsi_origin = f"https://{settings.JITSI_DOMAIN}"
+            response["Content-Security-Policy"] = (
+                "default-src 'self'; base-uri 'self'; object-src 'none'; "
+                f"frame-src 'self' {jitsi_origin}; "
+                "frame-ancestors 'none'; form-action 'self'; "
+                f"img-src 'self' data: blob: {jitsi_origin}; "
+                f"script-src 'self' {jitsi_origin}; "
+                f"connect-src 'self' {jitsi_origin} wss://{settings.JITSI_DOMAIN} blob:; "
+                f"media-src 'self' blob: {jitsi_origin}; worker-src 'self' blob:; "
+                "style-src 'self' 'unsafe-inline'"
+            )
+            response["Permissions-Policy"] = (
+                f'camera=(self "{jitsi_origin}"), '
+                f'microphone=(self "{jitsi_origin}"), '
+                f'display-capture=(self "{jitsi_origin}"), '
+                f'autoplay=(self "{jitsi_origin}")'
+            )
+
         if path.startswith("/appointment/manage/"):
             response["Referrer-Policy"] = "no-referrer"
             response["Cache-Control"] = "private, no-store, no-cache, max-age=0"
