@@ -1,4 +1,5 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 import shutil
 import subprocess
 import sys
@@ -355,7 +356,8 @@ def run_browser_acceptance(doctor_id, weekday):
             page.get_by_text("برنامه هفتگی پزشک با موفقیت ثبت شد.").wait_for()
 
             # Verify the public booking flow fails closed when the clinic has no active doctors.
-            Doctor.objects.update(is_active=False)
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                executor.submit(Doctor.objects.update, is_active=False).result()
             page.goto(BASE_URL + "/", wait_until="domcontentloaded")
             page.wait_for_function("""() => {
                 const stage = document.querySelector("#stage");
