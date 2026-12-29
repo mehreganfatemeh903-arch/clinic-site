@@ -53,7 +53,7 @@ def video_room(request, appointment_id):
         "context": {"user": {"id": str(request.user.pk), "name": display_name[:80], "moderator": moderator}},
     }, settings.JITSI_APP_SECRET, algorithm="HS256")
     AuditEvent.objects.create(action="video_room_token_issued", appointment=appointment, actor_label=request.user.get_username()[:100], details={"role": "moderator" if moderator else "patient", "expires_at": expires_at.isoformat()})
-    response = render(request, "booking/video_room.html", {"meeting": {"domain": settings.JITSI_DOMAIN, "room": room_name, "token": token, "display_name": display_name[:80], "appointment_time": timezone.localtime(appointment.slot.start)}})
+    response = render(request, "booking/video_room.html", {"meeting": {"domain": settings.JITSI_DOMAIN, "room": room_name, "token": token, "display_name": display_name[:80], "appointment_time": timezone.localtime(appointment.slot.start), "back_url": reverse("doctor_workspace") if moderator else reverse("patient_portal")}})
     response["Cache-Control"] = "no-store, private"
     response["Pragma"] = "no-cache"
     response["Referrer-Policy"] = "no-referrer"
