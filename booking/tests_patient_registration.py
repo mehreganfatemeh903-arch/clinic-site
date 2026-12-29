@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.test import TestCase
 
@@ -29,6 +30,7 @@ class PatientRegistrationTests(TestCase):
         self.assertEqual(user.email, "patient.new@example.test")
         self.assertEqual(user.first_name, "بیمار تازه")
         self.assertEqual(profile.phone, "09123456789")
+        self.assertEqual(profile.email, "patient.new@example.test")
         self.assertIsNone(profile.phone_verified_at)
         self.assertEqual(str(self.client.session.get("_auth_user_id")), str(user.pk))
         self.assertTrue(AuditEvent.objects.filter(
@@ -83,6 +85,22 @@ class PatientRegistrationTests(TestCase):
         self.assertEqual(duplicate_email.status_code, 400)
         self.assertEqual(get_user_model().objects.count(), 1)
         self.assertEqual(PatientProfile.objects.count(), 1)
+
+    def test_patient_profile_email_is_unique_in_the_database(self):
+        first_user = get_user_model().objects.create_user(
+            username="09120000001", email="first@example.test", password="Strong-test-password-2026!"
+        )
+        second_user = get_user_model().objects.create_user(
+            username="09120000002", email="second@example.test", password="Strong-test-password-2026!"
+        )
+        PatientProfile.objects.create(
+            user=first_user, phone="09120000001", email="shared@example.test"
+        )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                PatientProfile.objects.create(
+                    user=second_user, phone="09120000002", email="shared@example.test"
+                )
 
     def test_registration_post_is_rate_limited_per_ip(self):
         for _ in range(5):
