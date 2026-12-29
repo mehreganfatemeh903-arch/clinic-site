@@ -1,6 +1,20 @@
 import hashlib
+from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
+
+
+def _rate_limit_client_address(request):
+    """Use Caddy's appended client address only when proxy headers are trusted."""
+    address = request.META.get("REMOTE_ADDR") or "unknown"
+    if settings.SECURE_PROXY_SSL_HEADER:
+        forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
+        forwarded_addresses = [part.strip() for part in forwarded_for.split(",") if part.strip()]
+        # Caddy appends the socket peer address after any client-supplied values.
+        # The rightmost value is therefore the address observed by the trusted proxy.
+        if forwarded_addresses:
+            address = forwarded_addresses[-1]
+    return address
 
 
 class RequestSecurityMiddleware:
@@ -37,7 +51,7 @@ class RequestSecurityMiddleware:
             if request.method == "POST" and len(request.body) > self.BODY_LIMIT:
                 return JsonResponse({"error": "request_too_large"}, status=413)
             if request.method == "POST":
-                address = request.META.get("REMOTE_ADDR", "unknown")
+                address = _rate_limit_client_address(request)
                 digest = hashlib.sha256(address.encode("utf-8", "ignore")).hexdigest()[:24]
                 if path == "/api/book/":
                     bucket, limit = "book", self.BOOK_LIMIT
