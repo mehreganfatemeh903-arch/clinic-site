@@ -51,7 +51,8 @@ class VideoRoomAuthorizationTests(TestCase):
         self.assertFalse(claims["context"]["user"]["moderator"])
         self.assertLessEqual(claims["exp"] - claims["iat"], 30 * 60)
         self.assertEqual(response["Cache-Control"], "no-store, private")
-        self.assertTrue(AuditEvent.objects.filter(action="video_room_token_issued", appointment=self.appointment).exists())
+        event = AuditEvent.objects.get(action="video_room_token_issued", appointment=self.appointment)
+        self.assertEqual(event.get_action_display(), "Video room token issued")
 
     def test_assigned_doctor_receives_moderator_token(self):
         self.client.force_login(self.doctor_user)
