@@ -319,7 +319,7 @@ def doctor_workspace(request):
         return render(request, "booking/doctor_workspace.html", {"doctor": None, "appointments": [], "message": "پزشک فعالی برای نمایش وجود ندارد."})
     appointments = Appointment.objects.filter(cancelled=False).filter(
         models_q_for_doctor(doctor)
-    ).select_related("slot", "clinic_visit").prefetch_related("clinical_notes").order_by("-slot__start")[:100]
+    ).select_related("slot", "clinic_visit").prefetch_related("clinical_notes", "payments").order_by("-slot__start")[:100]
     message = ""
     if request.method == "POST":
         note = request.POST.get("note", "").strip()
