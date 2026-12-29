@@ -1,0 +1,94 @@
+import jwt
+from datetime import timedelta
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from booking.models import Appointment, AuditEvent, Doctor, Slot
+from booking.product_models import PatientProfile
+
+VIDEO_SETTINGS = {
+    "JITSI_ENABLED": True, "JITSI_DOMAIN": "meet.example.test",
+    "JITSI_APP_ID": "araman-test",
+    "JITSI_APP_SECRET": "test-secret-that-is-long-enough-for-hmac-sha256",
+    "JITSI_TOKEN_TTL_MINUTES": 30, "JITSI_JOIN_BEFORE_MINUTES": 15,
+    "JITSI_JOIN_AFTER_MINUTES": 60,
+}
+
+@override_settings(**VIDEO_SETTINGS)
+class VideoRoomAuthorizationTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.patient = User.objects.create_user(username="09120000001", password="Strong-test-password-2026!")
+        self.doctor_user = User.objects.create_user(username="doctor-video", password="Strong-test-password-2026!")
+        self.reception = User.objects.create_user(username="reception-video", password="Strong-test-password-2026!")
+        doctor_group, _ = Group.objects.get_or_create(name="Clinic Doctor")
+        reception_group, _ = Group.objects.get_or_create(name="Clinic Reception")
+        self.doctor_user.groups.add(doctor_group)
+        self.reception.groups.add(reception_group)
+        self.doctor = Doctor.objects.create(name="پزشک ویزیت", specialty="آزمون", user=self.doctor_user)
+        self.slot = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(minutes=10))
+        self.appointment = Appointment.objects.create(slot=self.slot, patient_name="بیمار ویزیت", phone="09120000001", visit_type="video")
+        self.profile = PatientProfile.objects.create(user=self.patient, phone="09120000001", phone_verified_at=timezone.now())
+        self.url = f"/appointments/{self.appointment.pk}/video/"
+
+    def decode(self, token):
+        return jwt.decode(token, VIDEO_SETTINGS["JITSI_APP_SECRET"], algorithms=["HS256"], audience="jitsi")
+
+    def test_patient_receives_appointment_scoped_short_lived_token(self):
+        self.client.force_login(self.patient)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        meeting = response.context["meeting"]
+        claims = self.decode(meeting["token"])
+        self.assertEqual(claims["iss"], "araman-test")
+        self.assertEqual(claims["sub"], "meet.example.test")
+        self.assertEqual(claims["room"], meeting["room"])
+        self.assertFalse(claims["context"]["user"]["moderator"])
+        self.assertLessEqual(claims["exp"] - claims["iat"], 30 * 60)
+        self.assertEqual(response["Cache-Control"], "no-store, private")
+        self.assertTrue(AuditEvent.objects.filter(action="video_room_token_issued", appointment=self.appointment).exists())
+
+    def test_assigned_doctor_receives_moderator_token(self):
+        self.client.force_login(self.doctor_user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(self.decode(response.context["meeting"]["token"])["context"]["user"]["moderator"])
+
+    def test_patient_with_different_phone_is_denied(self):
+        self.profile.phone = "09129999999"
+        self.profile.save(update_fields=["phone"])
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_reception_cannot_join_video_room(self):
+        self.client.force_login(self.reception)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_unassigned_doctor_cannot_join_video_room(self):
+        other = get_user_model().objects.create_user(username="other-doctor", password="Strong-test-password-2026!")
+        other.groups.add(Group.objects.get(name="Clinic Doctor"))
+        Doctor.objects.create(name="پزشک دیگر", specialty="آزمون", user=other)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_non_video_and_cancelled_appointments_are_not_found(self):
+        self.client.force_login(self.patient)
+        self.appointment.visit_type = "inperson"
+        self.appointment.save(update_fields=["visit_type"])
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.appointment.visit_type = "video"
+        self.appointment.cancelled = True
+        self.appointment.save(update_fields=["visit_type", "cancelled"])
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_join_window_is_enforced(self):
+        self.slot.start = timezone.now() + timedelta(hours=3)
+        self.slot.save(update_fields=["start"])
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    @override_settings(JITSI_ENABLED=False)
+    def test_disabled_integration_fails_closed(self):
+        self.client.force_login(self.patient)
+        self.assertEqual(self.client.get(self.url).status_code, 503)
