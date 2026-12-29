@@ -87,6 +87,7 @@ def patient_phone_verification(request):
                     ).update(consumed_at=now)
                     verification = PatientPhoneVerificationCode.objects.create(
                         profile=profile,
+                        phone=profile.phone,
                         code_hash=make_password(code),
                         expires_at=now + timedelta(minutes=5),
                     )
@@ -109,6 +110,7 @@ def patient_phone_verification(request):
             else:
                 verification = PatientPhoneVerificationCode.objects.filter(
                     profile=profile,
+                    phone=profile.phone,
                     consumed_at__isnull=True,
                     expires_at__gt=now,
                     attempts__lt=5,
