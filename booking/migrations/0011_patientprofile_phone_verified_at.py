@@ -2,7 +2,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    dependencies = [("booking", "0010_appointment_privacy_consent")]
+    dependencies = [("booking", "0015_clinic_service_catalogue")]
 
     operations = [
         migrations.AddField(
