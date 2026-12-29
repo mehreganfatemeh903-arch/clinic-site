@@ -17,6 +17,8 @@ from .product_models import PatientProfile
 def _authorized_meeting_role(user, appointment):
     if user.is_superuser:
         return (user.get_full_name() or "مدیر مرکز", True)
+    if user.groups.filter(name="Clinic Reception").exists():
+        raise PermissionDenied("حساب پذیرش مجوز ورود به اتاق ویزیت ندارد.")
     if user.groups.filter(name="Clinic Doctor").exists():
         doctor = Doctor.objects.filter(user=user, is_active=True).first()
         if not doctor:
