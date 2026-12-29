@@ -36,7 +36,9 @@ class Command(BaseCommand):
                 if item.channel == "email":
                     if settings.EMAIL_BACKEND != "django.core.mail.backends.smtp.EmailBackend" or not settings.EMAIL_HOST:
                         raise RuntimeError("SMTP واقعی پیکربندی نشده است؛ ارسال ایمیل به‌عنوان موفق ثبت نشد.")
-                    send_mail(item.subject, item.body, settings.DEFAULT_FROM_EMAIL, [item.recipient], fail_silently=False)
+                    accepted = send_mail(item.subject, item.body, settings.DEFAULT_FROM_EMAIL, [item.recipient], fail_silently=False)
+                    if accepted != 1:
+                        raise RuntimeError("SMTP did not accept the notification message.")
                 elif item.channel == "sms":
                     from booking.sms_provider import send_sms
                     send_sms(item.recipient, item.body)
