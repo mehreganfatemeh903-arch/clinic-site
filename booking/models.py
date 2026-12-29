@@ -230,6 +230,7 @@ class AuditEvent(models.Model):
         ("refund_rejected", "Refund rejected"),
         ("refund_completed", "Refund completed"),
         ("video_room_token_issued", "Video room token issued"),
+        ("chat_message_sent", "Appointment chat message sent"),
         ("schedule_created", "Weekly schedule created"),
         ("schedule_activated", "Weekly schedule activated"),
         ("schedule_deactivated", "Weekly schedule deactivated"),
