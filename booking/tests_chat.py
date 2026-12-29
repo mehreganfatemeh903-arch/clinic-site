@@ -73,6 +73,17 @@ class AppointmentTextChatTests(TestCase):
         self.appointment.save(update_fields=["visit_type"])
         self.assertEqual(self.client.get(f"/appointments/{self.appointment.pk}/chat/").status_code, 404)
 
+    def test_chat_displays_messages_in_chronological_order(self):
+        AppointmentMessage.objects.create(appointment=self.appointment, sender=self.patient, body="پیام اول")
+        AppointmentMessage.objects.create(appointment=self.appointment, sender=self.doctor_user, body="پیام دوم")
+        AppointmentMessage.objects.create(appointment=self.appointment, sender=self.patient, body="پیام سوم")
+        self.client.force_login(self.patient)
+        response = self.client.get(f"/appointments/{self.appointment.pk}/chat/")
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertLess(content.index("پیام اول"), content.index("پیام دوم"))
+        self.assertLess(content.index("پیام دوم"), content.index("پیام سوم"))
+
     def test_message_length_is_limited(self):
         self.client.force_login(self.patient)
         response = self.client.post(
