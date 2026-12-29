@@ -87,7 +87,7 @@ python manage.py setup_clinic_roles
 
 ## Production
 
-Production با Gunicorn و WhiteNoise برای فایل‌های static آماده شده و فقط با پیکربندی کامل و secrets امن قابل راه‌اندازی است. پیش از اجرا باید `python manage.py collectstatic --noinput` انجام شود. تنظیمات در نبود PostgreSQL، Redis، کلید حداقل ۵۰ کاراکتری، میزبان صریح بدون wildcard، HTTPS/HSTS و SMTP پیکربندی‌شده fail-closed هستند. پیش از استفاده واقعی، HTTPS، دامنه، backup/restore، پایش خطا، کنترل دسترسی، سیاست نگهداری داده، آزمون بار و بررسی امنیت مستقل باید در محیط مقصد تکمیل شوند.
+بسته Docker Compose برای اجرای تکرارپذیر با PostgreSQL، Redis، Gunicorn، worker دائمی اعلان و Caddy با TLS خودکار اضافه شده است؛ Docker image با کاربر غیرریشه اجرا می‌شود. migration عمداً خودکار نیست و باید پس از backup و بررسی Staging جداگانه اجرا شود. راهنمای کامل در [راهنمای Docker و تحویل](DEPLOYMENT_DOCKER_FA.md) است. تنظیمات در نبود PostgreSQL، Redis، کلید حداقل ۵۰ کاراکتری، میزبان صریح بدون wildcard، HTTPS/HSTS و SMTP پیکربندی‌شده fail-closed هستند. قبل از استفاده واقعی باید backup/restore، مانیتورینگ، تست بار و ممیزی امنیتی مستقل در محیط مقصد پذیرفته شوند.
 
 جزئیات و گیت‌های پذیرش در [راهنمای پذیرش انتشار](RELEASE_GATE_FA.md)، [راهنمای امنیت](README_SECURITY_FA.md)، [راهنمای استقرار رایگان/محلی](DEPLOYMENT_FREE_FA.md) و [بسته فروش و تحویل به مشتری](SELLER_HANDOFF_FA.md) آمده است.
 
