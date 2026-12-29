@@ -1,7 +1,10 @@
 from datetime import timedelta
 import csv
 import os
+import secrets
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q, Sum, Case, When, Value, IntegerField
@@ -13,9 +16,10 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .models import Appointment, AuditEvent, Doctor, Payment, Slot, validate_public_slot
-from .product_models import PatientProfile, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, ClinicService
+from .product_models import PatientProfile, PatientPhoneVerificationCode, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, ClinicService
 from .notifications import enqueue_appointment_sms
 from .product_forms import ContactInquiryForm
+from .sms_provider import SmsProviderError, send_verification_code
 
 
 def _role(user):
@@ -35,11 +39,120 @@ def patient_portal(request):
     if not profile:
         return HttpResponseForbidden("حساب بیمار به پرونده پذیرش متصل نشده است. با پذیرش تماس بگیرید.")
     if not profile.phone_verified_at:
-        return HttpResponseForbidden("برای حفاظت از سوابق شما، شماره تماس باید ابتدا توسط مدیریت مرکز احراز شود.")
+        return render(request, "booking/patient_phone_verification.html", {
+            "profile": profile,
+            "phone_display": f"{profile.phone[:4]}•••{profile.phone[-2:]}",
+            "verification_enabled": bool(settings.KAVENEGAR_API_KEY and settings.KAVENEGAR_VERIFY_TEMPLATE),
+            "message": "برای حفاظت از سوابق، ابتدا باید مالکیت شماره تماس را تأیید کنید.",
+        }, status=403)
     appointments = Appointment.objects.filter(phone=profile.phone).select_related("slot__doctor", "clinic_visit").prefetch_related("payments").order_by("-slot__start")
     invoices = PatientInvoice.objects.filter(appointment__phone=profile.phone).select_related("appointment", "appointment__slot__doctor").order_by("-created_at")
     refunds = RefundRecord.objects.filter(payment__appointment__phone=profile.phone).select_related("payment")
     return render(request, "booking/patient_portal.html", {"profile": profile, "appointments": appointments, "invoices": invoices, "refunds": refunds, "now": timezone.now()})
+
+ 
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def patient_phone_verification(request):
+    profile = PatientProfile.objects.filter(user=request.user).first()
+    if not profile:
+        return HttpResponseForbidden("حساب بیمار به پرونده پذیرش متصل نشده است. با پذیرش تماس بگیرید.")
+    if profile.phone_verified_at:
+        return redirect("patient_portal")
+
+    enabled = bool(settings.KAVENEGAR_API_KEY and settings.KAVENEGAR_VERIFY_TEMPLATE)
+    message = ""
+    status = 200
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        now = timezone.now()
+        if not enabled:
+            message = "ارسال کد خودکار هنوز برای این مرکز پیکربندی نشده است؛ مدیریت مرکز باید شماره را پس از بررسی مستقل احراز کند."
+            status = 503
+        elif action == "send_code":
+            recent_sends = PatientPhoneVerificationCode.objects.filter(
+                profile=profile,
+                created_at__gte=now - timedelta(minutes=15),
+            ).count()
+            if recent_sends >= 3:
+                message = "برای دریافت کد، محدودیت موقت ارسال فعال شده است. کمی بعد دوباره تلاش کنید."
+                status = 429
+            else:
+                code = f"{secrets.randbelow(900000) + 100000:06d}"
+                with transaction.atomic():
+                    PatientPhoneVerificationCode.objects.filter(
+                        profile=profile, consumed_at__isnull=True
+                    ).update(consumed_at=now)
+                    verification = PatientPhoneVerificationCode.objects.create(
+                        profile=profile,
+                        code_hash=make_password(code),
+                        expires_at=now + timedelta(minutes=5),
+                    )
+                try:
+                    send_verification_code(profile.phone, code)
+                except SmsProviderError:
+                    verification.consumed_at = timezone.now()
+                    verification.save(update_fields=["consumed_at"])
+                    message = "ارسال کد انجام نشد. تنظیمات یا اعتبار سرویس پیامک را بررسی کنید."
+                    status = 503
+                else:
+                    message = "کد تأیید ارسال شد؛ تا پنج دقیقه فرصت دارید آن را وارد کنید."
+        elif action == "verify_code":
+            code = str(request.POST.get("code", "")).strip().translate(
+                str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+            )
+            if len(code) != 6 or not code.isdigit():
+                message = "کد تأیید باید شش رقم باشد."
+                status = 400
+            else:
+                verification = PatientPhoneVerificationCode.objects.filter(
+                    profile=profile,
+                    consumed_at__isnull=True,
+                    expires_at__gt=now,
+                    attempts__lt=5,
+                ).order_by("-created_at").first()
+                if not verification:
+                    message = "کد فعالی پیدا نشد یا مهلت آن پایان یافته است. کد تازه درخواست کنید."
+                    status = 400
+                else:
+                    with transaction.atomic():
+                        verification = PatientPhoneVerificationCode.objects.select_for_update().get(pk=verification.pk)
+                        if verification.consumed_at or verification.expires_at <= now or verification.attempts >= 5:
+                            message = "کد فعال نیست یا مهلت آن پایان یافته است."
+                            status = 400
+                        else:
+                            verification.attempts += 1
+                            if check_password(code, verification.code_hash):
+                                verification.consumed_at = now
+                                locked_profile = PatientProfile.objects.select_for_update().get(pk=profile.pk)
+                                locked_profile.phone_verified_at = now
+                                locked_profile.save(update_fields=["phone_verified_at"])
+                                AuditEvent.objects.create(
+                                    action="patient_phone_verified",
+                                    actor_label=request.user.get_username()[:100],
+                                    details={"patient_profile_id": profile.pk, "method": "kavenegar_otp"},
+                                )
+                                verification.save(update_fields=["attempts", "consumed_at"])
+                                return redirect("patient_portal")
+                            verification.save(update_fields=["attempts"])
+                            message = "کد واردشده صحیح نیست."
+                            if verification.attempts >= 5:
+                                verification.consumed_at = now
+                                verification.save(update_fields=["consumed_at"])
+                                message = "تعداد تلاش‌های مجاز تمام شد؛ کد تازه درخواست کنید."
+                            status = 400
+        else:
+            message = "درخواست نامعتبر است."
+            status = 400
+
+    return render(request, "booking/patient_phone_verification.html", {
+        "profile": profile,
+        "phone_display": f"{profile.phone[:4]}•••{profile.phone[-2:]}",
+        "verification_enabled": enabled,
+        "message": message,
+    }, status=status)
 
 
 @login_required
