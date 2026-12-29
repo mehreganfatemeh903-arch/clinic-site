@@ -209,9 +209,6 @@ def patient_phone_verification(request):
     }, status=status)
 
 
-@login_required
-@never_cache
-@require_http_methods(["GET", "POST"])
 def _local_day_bounds(day=None):
     """Return timezone-aware half-open bounds for a local calendar day."""
     day = day or timezone.localdate()
@@ -224,6 +221,9 @@ def _local_day_bounds(day=None):
     return day_start, day_end
 
 
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
 def reception_queue(request):
     if _role(request.user) not in {"admin", "reception"}:
         return HttpResponseForbidden("دسترسی پذیرش مجاز نیست.")
