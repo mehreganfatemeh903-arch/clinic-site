@@ -5,6 +5,6 @@
 <nav class="primary-nav" id="primary-nav" aria-label="منوی اصلی">
 {% if request.path == "/" %}<a href="#services">خدمات</a><a href="#doctors">پزشکان</a><a href="#how-it-works">فرایند رزرو</a><a href="#faq">پرسش‌های رایج</a>{% else %}<a href="/services/">خدمات</a><a href="/#doctors">پزشکان</a><a href="/#how-it-works">فرایند رزرو</a><a href="/#faq">پرسش‌های رایج</a>{% endif %}
 <a href="/about/">درباره ما</a><a href="/contact/">تماس</a><a href="/accounts/login/">ورود به حساب</a></nav>
-{% if request.path == "/" %}<button class="theme-toggle" id="theme-toggle" type="button" aria-label="فعال‌سازی حالت تاریک" aria-pressed="false" title="تغییر پوسته"><span class="theme-toggle-icon" aria-hidden="true">◐</span><span class="theme-toggle-label">پوسته</span></button>{% endif %}
+{% if request.path == "/" %}<button class="theme-toggle" id="theme-toggle" type="button" aria-label="فعال‌سازی حالت تاریک" aria-pressed="false" title="تغییر پوسته"><span class="theme-toggle-icon" aria-hidden="true">◐</span><span class="theme-toggle-label">تغییر پوسته</span></button>{% endif %}
 <a class="button button-primary header-cta magnetic" href="{% if doctor %}/?doctor={{ doctor.pk }}#book{% elif request.path == "/" %}#book{% else %}/#book{% endif %}">دریافت نوبت <span aria-hidden="true">↙</span></a>
 </div></header>
