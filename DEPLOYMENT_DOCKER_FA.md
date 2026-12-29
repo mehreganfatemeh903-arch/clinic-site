@@ -163,7 +163,7 @@ sh docker/restore-to-new-db.sh backups/araman-YYYYMMDDTHHMMSSZ.dump
 1. نسخه پایدار رسمی Docker Jitsi را طبق راهنمای رسمی دریافت کنید؛ از imageهای unstable برای Production استفاده نکنید.
 2. فایل `.env` رسمی Jitsi را از `env.example` بسازید و `gen-passwords.sh` را اجرا کنید. گذرواژه‌های داخلی Jitsi را با secretهای آرامان یکی نکنید.
 3. `PUBLIC_URL=https://meet.YOUR_DOMAIN`، `ENABLE_AUTH=1`، `AUTH_TYPE=jwt` و `ENABLE_GUESTS=0` را تنظیم کنید.
-4. `JWT_APP_ID` و `JWT_APP_SECRET` را دقیقاً با `JITSI_APP_ID` و `JITSI_APP_SECRET` در فایل محیطی آرامان یکسان کنید. secret باید تصادفی و حداقل ۳۲ کاراکتر باشد. در Jitsi، issuer مجاز را با app id و audience مجاز را با `jitsi` تنظیم کنید.
+4. `JWT_APP_ID` و `JWT_APP_SECRET` را دقیقاً با `JITSI_APP_ID` و `JITSI_APP_SECRET` در فایل محیطی آرامان یکسان کنید. secret باید تصادفی و حداقل ۳۲ کاراکتر باشد. در Jitsi، `JWT_ACCEPTED_ISSUERS` را شامل app id، `JWT_ACCEPTED_AUDIENCES=jitsi`، `JWT_ALLOW_EMPTY=0` و `ENABLE_AUTO_OWNER=1` را تنظیم کنید تا توکن معتبر و نقش moderator مطابق claim پردازش شود.
 5. `JITSI_DOMAIN` آرامان فقط hostname است؛ scheme، مسیر و port در آن وارد نکنید.
 6. در صورت قرار داشتن JVB پشت NAT، IP عمومی صحیح را در `JVB_ADVERTISE_IPS` تنظیم کنید.
 7. پورت‌های لازم Jitsi را در firewall باز کنید: TCP 80/443 برای وب/TLS و UDP 10000 برای رسانه. برای شبکه‌هایی که UDP را مسدود می‌کنند، coturn/TURN با TLS و پورت‌های مناسب (معمولاً UDP 3478 و TCP/TLS 5349) نیز پیکربندی شود. TURN باید با credentialهای موقت و قابل انقضا تنظیم شود؛ قراردادن رمز ثابت TURN در مرورگر روش امن Production نیست.
