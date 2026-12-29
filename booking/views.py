@@ -20,6 +20,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
+from .product_models import PatientInvoice
 from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeOff, Payment, Slot, book, validate_public_slot
 from .notifications import enqueue_appointment_sms
 from .ai_assistant import contains_sensitive_input, generate_help_answer
@@ -252,6 +253,8 @@ def payment_mock_result(request, reference):
                 payment.status = "paid"
                 payment.paid_at = timezone.now()
                 payment.save(update_fields=["status", "paid_at"])
+                if payment.invoice_id:
+                    payment.invoice.refresh_payment_status()
                 AuditEvent.objects.create(action="payment_paid", appointment=appointment, payment=payment)
                 enqueue_appointment_sms(appointment, "payment_confirmed")
             else:

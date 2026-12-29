@@ -1,4 +1,5 @@
 from datetime import timedelta
+import csv
 import os
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -204,13 +205,68 @@ def models_q_for_doctor(doctor):
     return original_assignment | Q(clinic_visit__referred_to=doctor)
 
 
+def _finance_report_queryset(request):
+    """Shared, validated filters for the financial dashboard and CSV export."""
+    from django.utils.dateparse import parse_date
+
+    payment_qs = Payment.objects.filter(status="paid").select_related(
+        "appointment", "appointment__slot__doctor", "invoice"
+    )
+    refund_qs = RefundRecord.objects.filter(status="refunded").select_related(
+        "payment", "payment__appointment", "payment__appointment__slot__doctor"
+    )
+    invoice_qs = PatientInvoice.objects.select_related(
+        "appointment", "appointment__slot__doctor"
+    )
+    doctor_id = request.GET.get("doctor", "").strip()
+    date_from_raw = request.GET.get("date_from", "").strip()
+    date_to_raw = request.GET.get("date_to", "").strip()
+    date_from, date_to = parse_date(date_from_raw), parse_date(date_to_raw)
+    filter_error = ""
+    if date_from_raw and not date_from:
+        filter_error = "تاریخ شروع معتبر نیست."
+    if date_to_raw and not date_to:
+        filter_error = "تاریخ پایان معتبر نیست."
+    if date_from and date_to and date_from > date_to:
+        filter_error = "تاریخ شروع نباید بعد از تاریخ پایان باشد."
+        date_from = date_to = None
+    if not filter_error:
+        if date_from:
+            payment_qs = payment_qs.filter(created_at__date__gte=date_from)
+            refund_qs = refund_qs.filter(processed_at__date__gte=date_from)
+            invoice_qs = invoice_qs.filter(created_at__date__gte=date_from)
+        if date_to:
+            payment_qs = payment_qs.filter(created_at__date__lte=date_to)
+            refund_qs = refund_qs.filter(processed_at__date__lte=date_to)
+            invoice_qs = invoice_qs.filter(created_at__date__lte=date_to)
+    if doctor_id:
+        if not doctor_id.isdigit():
+            filter_error = filter_error or "پزشک انتخاب‌شده معتبر نیست."
+        else:
+            payment_qs = payment_qs.filter(appointment__slot__doctor_id=int(doctor_id))
+            refund_qs = refund_qs.filter(payment__appointment__slot__doctor_id=int(doctor_id))
+            invoice_qs = invoice_qs.filter(appointment__slot__doctor_id=int(doctor_id))
+    return {
+        "payments": payment_qs, "refunds": refund_qs, "invoices": invoice_qs,
+        "date_from": date_from_raw, "date_to": date_to_raw,
+        "selected_doctor": doctor_id, "filter_error": filter_error,
+    }
+
+
 @login_required
 @never_cache
 def finance_dashboard(request):
     if _role(request.user) != "admin":
         raise PermissionDenied("فقط مدیر سامانه به گزارش مالی دسترسی دارد.")
-    invoices = PatientInvoice.objects.select_related("appointment", "appointment__slot__doctor").order_by("-created_at")[:200]
+    report = _finance_report_queryset(request)
+    payment_qs, refund_qs, invoice_qs = report["payments"], report["refunds"], report["invoices"]
+    paid_total = payment_qs.aggregate(total=Coalesce(Sum("amount"), 0))["total"]
+    refunded_total = refund_qs.aggregate(total=Coalesce(Sum("amount"), 0))["total"]
+    net_paid_total = max(0, paid_total - refunded_total)
+    invoices = invoice_qs.order_by("-created_at")[:200]
     refunds = RefundRecord.objects.select_related("payment", "payment__appointment").order_by("-created_at")[:200]
+    if report["selected_doctor"]:
+        refunds = refunds.filter(payment__appointment__slot__doctor_id=report["selected_doctor"])
     appointments = Appointment.objects.select_related("slot", "slot__doctor").order_by("-slot__start")[:200]
     invoiceable_appointments = (
         Appointment.objects.filter(cancelled=False)
@@ -218,21 +274,59 @@ def finance_dashboard(request):
         .select_related("slot", "slot__doctor")
         .order_by("-slot__start")[:200]
     )
-    paid_payments = Payment.objects.filter(status="paid").annotate(
-        refunded=Coalesce(
-            Sum("refund_records__amount", filter=Q(refund_records__status="refunded")),
-            0,
-        )
-    )
-    paid_total = sum(item.amount for item in paid_payments)
-    refunded_total = sum(item.refunded for item in paid_payments)
-    net_paid_total = max(0, paid_total - refunded_total)
-    return render(request, "booking/finance_dashboard.html", {
+    if report["selected_doctor"]:
+        invoiceable_appointments = invoiceable_appointments.filter(slot__doctor_id=report["selected_doctor"])
+    doctor_totals = payment_qs.values("appointment__slot__doctor__name").annotate(
+        total=Coalesce(Sum("amount"), 0)
+    ).order_by("-total")
+    unallocated = payment_qs.filter(invoice__isnull=True)
+    context = {
+        **report,
         "invoices": invoices, "refunds": refunds, "appointments": appointments,
         "invoiceable_appointments": invoiceable_appointments,
+        "doctors": Doctor.objects.filter(is_active=True).order_by("name"),
+        "doctor_totals": doctor_totals,
         "paid_total": paid_total, "refunded_total": refunded_total,
         "net_paid_total": net_paid_total,
-    })
+        "unallocated_total": unallocated.aggregate(total=Coalesce(Sum("amount"), 0))["total"],
+        "unallocated_count": unallocated.count(),
+    }
+    return render(request, "booking/finance_dashboard.html", context)
+
+
+@login_required
+@never_cache
+def finance_export_csv(request):
+    if _role(request.user) != "admin":
+        raise PermissionDenied("فقط مدیر سامانه به خروجی مالی دسترسی دارد.")
+    report = _finance_report_queryset(request)
+    if report["filter_error"]:
+        return HttpResponse(report["filter_error"], status=400, content_type="text/plain; charset=utf-8")
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response.write("\ufeff")
+    response["Content-Disposition"] = 'attachment; filename="araman-finance-ledger.csv"'
+    writer = csv.writer(response)
+    writer.writerow(["نوع", "تاریخ", "بیمار", "پزشک", "شماره فاکتور", "مبلغ (ریال)", "وضعیت", "شناسه پیگیری"])
+    def safe_cell(value):
+        value = str(value or "")
+        return "'" + value if value[:1] in {"=", "+", "-", "@", "\t", "\r"} else value
+    for payment in report["payments"].order_by("created_at"):
+        writer.writerow([
+            "پرداخت", payment.paid_at or payment.created_at,
+            safe_cell(payment.appointment.patient_name), safe_cell(payment.appointment.slot.doctor.name),
+            safe_cell(payment.invoice.number if payment.invoice_id else "بدون فاکتور"),
+            payment.amount, payment.get_status_display(),
+            safe_cell(payment.gateway_ref or payment.reference),
+        ])
+    for refund in report["refunds"].order_by("processed_at"):
+        writer.writerow([
+            "استرداد", refund.processed_at or refund.created_at,
+            safe_cell(refund.payment.appointment.patient_name),
+            safe_cell(refund.payment.appointment.slot.doctor.name),
+            safe_cell(refund.payment.invoice.number if refund.payment.invoice_id else "بدون فاکتور"),
+            -refund.amount, refund.get_status_display(), safe_cell(refund.processor_note),
+        ])
+    return response
 
 
 @login_required
@@ -271,6 +365,15 @@ def create_patient_invoice(request):
             created_by=request.user,
             description=request.POST.get("description", "").strip()[:500],
         )
+        # Legacy booking payments are allocated only when the entire set fits
+        # inside this invoice; never silently create an overpaid invoice.
+        unallocated = Payment.objects.select_for_update().filter(
+            appointment=appointment, invoice__isnull=True
+        )
+        existing_total = sum(unallocated.values_list("amount", flat=True))
+        if existing_total <= invoice.total:
+            unallocated.update(invoice=invoice)
+            invoice.refresh_payment_status()
         AuditEvent.objects.create(
             action="invoice_issued", appointment=appointment,
             actor_label=request.user.get_username()[:100],
@@ -335,6 +438,8 @@ def process_refund(request, refund_id):
         refund.processor_note = note
         refund.processed_at = timezone.now()
         refund.save(update_fields=["status", "processed_by", "processor_note", "processed_at"])
+        if refund.payment.invoice_id:
+            refund.payment.invoice.refresh_payment_status()
         audit_action = {
             "approve": "refund_approved",
             "reject": "refund_rejected",

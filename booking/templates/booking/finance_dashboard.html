@@ -1,1 +1,64 @@
-{% load static %}<!doctype html><html lang="fa" dir="rtl"><head><meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مالی مرکز</title><link rel="stylesheet" href="{% static 'booking/app.css' %}"></head><body><a class="skip-link" href="#main-content">پرش به محتوای اصلی</a><main class="w staff-shell" id="main-content"><section class="card"><h1>مدیریت مالی بیمار</h1><p>پرداخت‌های تأییدشده: {{ paid_total }} ریال</p><p>استردادهای تکمیل‌شده: {{ refunded_total }} ریال</p><p>خالص دریافتی: {{ net_paid_total }} ریال</p><h2>صدور فاکتور</h2><form method="post" action="{% url 'create_patient_invoice' %}">{% csrf_token %}<label for="invoice-appointment">نوبت و مراجعه‌کننده</label><select id="invoice-appointment" name="appointment" required><option value="">انتخاب نوبت واجد شرایط</option>{% for a in invoiceable_appointments %}<option value="{{ a.id }}">{{ a.patient_name }} — {{ a.slot.doctor.name }} — {{ a.slot.start|date:"Y/m/d H:i" }}</option>{% empty %}<option value="" disabled>نوبت فعالِ بدون فاکتور برای صدور وجود ندارد</option>{% endfor %}</select><label>مبلغ خدمات (ریال)</label><input name="subtotal" type="number" min="0" required><label>تخفیف (ریال)</label><input name="discount" type="number" min="0" value="0"><label>شرح</label><input name="description" maxlength="500"><button class="btn pri">صدور فاکتور</button></form><h2>فاکتورها</h2><div class="table-scroll"><table><thead><tr><th>شماره</th><th>بیمار</th><th>مبلغ</th><th>تخفیف</th><th>قابل پرداخت</th><th>مانده واقعی</th><th>وضعیت</th></tr></thead><tbody>{% for i in invoices %}<tr><td>{{ i.number }}</td><td>{{ i.appointment.patient_name }}</td><td>{{ i.subtotal }}</td><td>{{ i.discount }}</td><td>{{ i.total }}</td><td>{{ i.balance }}</td><td>{{ i.get_status_display }}</td></tr>{% empty %}<tr><td colspan="7">فاکتوری ثبت نشده است.</td></tr>{% endfor %}</tbody></table></div><h2>درخواست‌های استرداد</h2>{% for r in refunds %}<article class="staff-section"><p>{{ r.payment.appointment.patient_name }} — {{ r.amount }} ریال — {{ r.get_status_display }}</p><p>{{ r.reason }}</p>{% if r.processor_note %}<p>یادداشت مدیر: {{ r.processor_note }}</p>{% endif %}{% if r.status == "requested" %}<form method="post" action="{% url 'process_refund' r.id %}">{% csrf_token %}<input name="processor_note" maxlength="500" placeholder="یادداشت تصمیم"><button class="btn pri" name="action" value="approve">تأیید درخواست</button><button class="btn" name="action" value="reject">رد درخواست</button></form>{% elif r.status == "approved" %}<form method="post" action="{% url 'process_refund' r.id %}">{% csrf_token %}<input name="processor_note" maxlength="500" placeholder="شماره پیگیری یا توضیح بازپرداخت"><label><input type="checkbox" name="external_confirmed" value="yes" required> بازپرداخت واقعی خارج از سامانه انجام و تأیید شده است.</label><button class="btn pri" name="action" value="mark_refunded">ثبت انجام بازپرداخت</button></form>{% endif %}</article>{% empty %}<p>درخواستی وجود ندارد.</p>{% endfor %}<a class="btn" href="{% url 'staff_dashboard' %}">بازگشت</a></section></main></body></html>
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta name="robots" content="noindex,nofollow"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مدیریت مالی آرامان</title>
+<link rel="stylesheet" href="{% static 'booking/app.css' %}">
+<style>
+.finance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0}
+.finance-kpi{padding:18px;border:1px solid var(--line,#dce5e2);border-radius:16px;background:var(--surface,#fff)}
+.finance-kpi small{display:block;color:var(--muted,#657477)}.finance-kpi strong{display:block;font-size:clamp(18px,2.5vw,25px);margin-top:8px;overflow-wrap:anywhere}
+.finance-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:18px 0}
+.finance-filters label{display:grid;gap:5px}.finance-filters input,.finance-filters select{min-height:42px;padding:8px;border:1px solid var(--line,#dce5e2);border-radius:9px}
+.finance-bars{display:grid;gap:10px}.finance-bar{display:grid;grid-template-columns:minmax(90px,1fr) 3fr auto;gap:10px;align-items:center}
+.finance-bar-track{height:10px;background:#e9efec;border-radius:99px;overflow:hidden}.finance-bar-fill{height:100%;background:#123d43;border-radius:99px}
+@media(max-width:520px){.finance-bar{grid-template-columns:1fr auto}.finance-bar-track{grid-column:1/-1;grid-row:2}}
+</style></head>
+<body>
+<a class="skip-link" href="#main-content">پرش به محتوای اصلی</a>
+<main class="w staff-shell" id="main-content">
+<section class="card">
+<header><h1>مدیریت مالی و دفتر تراکنش‌ها</h1><p>تمام مبالغ به ریال هستند. پرداخت‌های بدون فاکتور جداگانه برای تطبیق نمایش داده می‌شوند.</p></header>
+{% if filter_error %}<p role="alert">{{ filter_error }}</p>{% endif %}
+<form class="finance-filters" method="get">
+<label>از تاریخ<input type="date" name="date_from" value="{{ date_from }}"></label>
+<label>تا تاریخ<input type="date" name="date_to" value="{{ date_to }}"></label>
+<label>پزشک<select name="doctor"><option value="">همه پزشکان</option>{% for d in doctors %}<option value="{{ d.id }}" {% if selected_doctor == d.id|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></label>
+<button class="btn pri" type="submit">اعمال فیلتر</button>
+<a class="btn" href="{% url 'finance_dashboard' %}">پاک‌کردن</a>
+<a class="btn" href="{% url 'finance_export_csv' %}?date_from={{ date_from|urlencode }}&date_to={{ date_to|urlencode }}&doctor={{ selected_doctor|urlencode }}">خروجی دفتر مالی CSV</a>
+</form>
+<div class="finance-grid">
+<div class="finance-kpi"><small>کل پرداخت‌های تأییدشده</small><strong>{{ paid_total|floatformat:0 }} ریال</strong></div>
+<div class="finance-kpi"><small>استردادهای تکمیل‌شده</small><strong>{{ refunded_total|floatformat:0 }} ریال</strong></div>
+<div class="finance-kpi"><small>خالص دریافتی</small><strong>{{ net_paid_total|floatformat:0 }} ریال</strong></div>
+<div class="finance-kpi"><small>پرداخت‌های بدون فاکتور</small><strong>{{ unallocated_total|floatformat:0 }} ریال</strong><small>{{ unallocated_count }} تراکنش نیازمند تطبیق</small></div>
+</div>
+<h2>درآمد به تفکیک پزشک</h2>
+<div class="finance-bars">
+{% for item in doctor_totals %}
+<div class="finance-bar"><span>{{ item.appointment__slot__doctor__name }}</span><div class="finance-bar-track"><div class="finance-bar-fill" style="width:{% if paid_total %}{% widthratio item.total paid_total 100 %}{% else %}0{% endif %}%"></div></div><strong>{{ item.total|floatformat:0 }} ریال</strong></div>
+{% empty %}<p>برای بازه انتخاب‌شده پرداختی ثبت نشده است.</p>{% endfor %}
+</div>
+<h2>صدور فاکتور بیمار</h2>
+<form method="post" action="{% url 'create_patient_invoice' %}">
+{% csrf_token %}
+<label for="invoice-appointment">نوبت و مراجعه‌کننده</label>
+<select id="invoice-appointment" name="appointment" required><option value="">انتخاب نوبت واجد شرایط</option>{% for a in invoiceable_appointments %}<option value="{{ a.id }}">{{ a.patient_name }} — {{ a.slot.doctor.name }} — {{ a.slot.start|date:"Y/m/d H:i" }}</option>{% empty %}<option value="" disabled>نوبت فعالِ بدون فاکتور برای صدور وجود ندارد</option>{% endfor %}</select>
+<label>مبلغ خدمات (ریال)</label><input name="subtotal" type="number" min="1" required>
+<label>تخفیف (ریال)</label><input name="discount" type="number" min="0" value="0">
+<label>شرح</label><input name="description" maxlength="500">
+<button class="btn pri" type="submit">صدور فاکتور</button>
+</form>
+<h2>فاکتورها</h2><div class="table-scroll"><table><thead><tr><th>شماره</th><th>بیمار</th><th>پزشک</th><th>مبلغ</th><th>تخفیف</th><th>پرداخت خالص</th><th>مانده</th><th>وضعیت</th></tr></thead><tbody>
+{% for i in invoices %}<tr><td>{{ i.number }}</td><td>{{ i.appointment.patient_name }}</td><td>{{ i.appointment.slot.doctor.name }}</td><td>{{ i.subtotal|floatformat:0 }}</td><td>{{ i.discount|floatformat:0 }}</td><td>{{ i.paid_amount|floatformat:0 }}</td><td>{{ i.balance|floatformat:0 }}</td><td>{{ i.get_status_display }}</td></tr>{% empty %}<tr><td colspan="8">فاکتوری در این بازه ثبت نشده است.</td></tr>{% endfor %}
+</tbody></table></div>
+<h2>آخرین درخواست‌های استرداد</h2>
+{% for r in refunds %}<article class="staff-section"><p>{{ r.payment.appointment.patient_name }} — {{ r.amount|floatformat:0 }} ریال — {{ r.get_status_display }}</p><p>{{ r.reason }}</p>{% if r.processor_note %}<p>یادداشت مدیر: {{ r.processor_note }}</p>{% endif %}
+{% if r.status == "requested" %}<form method="post" action="{% url 'process_refund' r.id %}">{% csrf_token %}<input name="processor_note" maxlength="500" placeholder="یادداشت تصمیم"><button class="btn pri" name="action" value="approve">تأیید درخواست</button><button class="btn" name="action" value="reject">رد درخواست</button></form>
+{% elif r.status == "approved" %}<form method="post" action="{% url 'process_refund' r.id %}">{% csrf_token %}<input name="processor_note" maxlength="500" placeholder="شماره پیگیری یا توضیح بازپرداخت"><label><input type="checkbox" name="external_confirmed" value="yes" required> بازپرداخت واقعی خارج از سامانه انجام و تأیید شده است.</label><button class="btn pri" name="action" value="mark_refunded">ثبت انجام بازپرداخت</button></form>{% endif %}</article>
+{% empty %}<p>درخواستی وجود ندارد.</p>{% endfor %}
+<a class="btn" href="{% url 'staff_dashboard' %}">بازگشت</a>
+</section></main></body></html>

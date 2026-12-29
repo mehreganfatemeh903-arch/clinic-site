@@ -43,6 +43,7 @@ urlpatterns = [
     path("doctor/", product_views.doctor_workspace, name="doctor_workspace"),
     path("patient/", product_views.patient_portal, name="patient_portal"),
     path("finance/", product_views.finance_dashboard, name="finance_dashboard"),
+    path("finance/export.csv", product_views.finance_export_csv, name="finance_export_csv"),
     path("finance/invoices/create/", product_views.create_patient_invoice, name="create_patient_invoice"),
     path("finance/payments/<int:payment_id>/refund/", product_views.request_refund, name="request_refund"),
     path("finance/refunds/<int:refund_id>/process/", product_views.process_refund, name="process_refund"),

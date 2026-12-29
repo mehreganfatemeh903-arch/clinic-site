@@ -100,7 +100,7 @@ class PatientInvoice(models.Model):
 
     @property
     def paid_amount(self):
-        payments = self.appointment.payments.filter(status="paid").annotate(
+        payments = self.payments.filter(status="paid").annotate(
             refunded=Coalesce(
                 Sum("refund_records__amount", filter=Q(refund_records__status="refunded")),
                 0,
@@ -111,6 +111,20 @@ class PatientInvoice(models.Model):
     @property
     def balance(self):
         return max(0, self.total - self.paid_amount)
+
+    def refresh_payment_status(self):
+        """Synchronize the invoice state with its own verified payment allocations."""
+        if self.status in {"draft", "void"}:
+            return
+        if self.paid_amount >= self.total:
+            next_status = "paid"
+        elif self.paid_amount > 0:
+            next_status = "part_paid"
+        else:
+            next_status = "issued"
+        if self.status != next_status:
+            self.status = next_status
+            self.save(update_fields=["status"])
 
 
 class RefundRecord(models.Model):

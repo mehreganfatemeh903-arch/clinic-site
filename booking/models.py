@@ -128,10 +128,20 @@ class Payment(models.Model):
     MODE_CHOICES = [("deposit", "بیعانه"), ("full", "پرداخت کامل")]
     STATUS_CHOICES = [("pending", "در انتظار پرداخت"), ("paid", "پرداخت تأییدشده"), ("failed", "ناموفق")]
     appointment = models.ForeignKey(Appointment, on_delete=models.PROTECT, related_name="payments")
+    # Explicit allocation prevents payments for one visit from settling another invoice.
+    invoice = models.ForeignKey(
+        "booking.PatientInvoice", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="payments",
+    )
     reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     mode = models.CharField(max_length=10, choices=MODE_CHOICES)
     amount = models.PositiveBigIntegerField(help_text="مبلغ به ریال")
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
+    provider = models.CharField(max_length=16, default="manual")
+    authority = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    gateway_ref = models.CharField(max_length=80, blank=True)
+    gateway_code = models.IntegerField(null=True, blank=True)
+    gateway_verified_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
 
