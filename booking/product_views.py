@@ -68,7 +68,7 @@ def patient_phone_verification(request):
     if request.method == "POST":
         action = request.POST.get("action", "")
         now = timezone.now()
-        if not enabled:
+        if not enabled and action == "send_code":
             message = "ارسال کد خودکار هنوز برای این مرکز پیکربندی نشده است؛ مدیریت مرکز باید شماره را پس از بررسی مستقل احراز کند."
             status = 503
         elif action == "send_code":
