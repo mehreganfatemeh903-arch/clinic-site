@@ -64,6 +64,7 @@ urlpatterns = [
     path("reports/analytics/", views.analytics_dashboard, name="analytics_dashboard"),
     path("appointment/manage/<uuid:token>/", views.appointment_manage, name="appointment_manage"),
     path("appointment/manage/<uuid:token>/action/", views.appointment_manage_action, name="appointment_manage_action"),
+    path("payment/zarinpal/<uuid:reference>/callback/", views.payment_zarinpal_callback, name="payment_zarinpal_callback"),
     path("payment/mock/<uuid:reference>/", views.payment_mock, name="payment_mock"),
     path("payment/mock/<uuid:reference>/result/", views.payment_mock_result, name="payment_mock_result"),
     path("setup/", include("booking.launch_urls")),
