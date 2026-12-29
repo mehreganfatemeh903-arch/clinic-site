@@ -13,6 +13,7 @@ from .models import Appointment, Doctor, Payment
 class PatientProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="patient_profile")
     phone = models.CharField(max_length=11, unique=True)
+    phone_verified_at = models.DateTimeField(null=True, blank=True, help_text="زمان احراز هویت شماره تماس توسط مدیریت؛ تا پیش از آن دسترسی بیمار به سوابق مسدود است.")
     national_id = models.CharField(max_length=10, blank=True)
     birth_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

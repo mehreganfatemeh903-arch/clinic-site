@@ -92,7 +92,7 @@
       <div class="container">
         <div class="booking-heading reveal"><div><span class="eyebrow eyebrow-light">رزرو نوبت / ۰۳</span><h2>زمانی را انتخاب کنید<br><em>که برای شما مناسب است.</em></h2><p>مراحل را به‌ترتیب پیش بروید؛ وضعیت درخواست پس از ثبت قابل پیگیری است.</p></div><div class="booking-heading-mark" aria-hidden="true">A<span>+</span></div></div>
         <div class="booking-layout">
-          <section class="booking-card" aria-label="فرم رزرو نوبت" data-payment-test-mode="{% if payment_test_mode %}true{% else %}false{% endif %}">
+          <section class="booking-card" aria-label="فرم رزرو نوبت" data-payment-test-mode="{% if payment_test_mode %}true{% else %}false{% endif %}" data-payment-gateway-enabled="{% if payment_gateway_enabled %}true{% else %}false{% endif %}">
             <div class="booking-card-head"><div><span class="step-kicker">APPOINTMENT / 01—04</span><h3>درخواست نوبت</h3></div><span class="secure-label"><span aria-hidden="true">●</span> فرم امن</span></div>
             <div class="steps" id="bar" aria-label="پیشرفت مراحل رزرو"></div>
             <div id="stage" aria-live="polite"></div>

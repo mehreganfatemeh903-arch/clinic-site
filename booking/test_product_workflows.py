@@ -24,7 +24,7 @@ class ClinicProductWorkflowTests(TestCase):
         self.slot = Slot.objects.create(doctor=self.doctor, start=timezone.now() + timedelta(days=1))
         self.appointment = Appointment.objects.create(slot=self.slot, patient_name="بیمار اول", phone="09120000000", visit_type="inperson")
         self.user = User.objects.create_user(username="patient", password="Strong-pass-12345")
-        PatientProfile.objects.create(user=self.user, phone="09120000000")
+        PatientProfile.objects.create(user=self.user, phone="09120000000", phone_verified_at=timezone.now())
 
     def test_patient_login_redirects_to_patient_portal(self):
         response = self.client.post(reverse("login"), {

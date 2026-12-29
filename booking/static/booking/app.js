@@ -122,7 +122,9 @@ function draw() {
     field.append(i); st.append(field);
   });
   if (step === 3) {
-    const testMode = document.querySelector(".booking-card")?.dataset.paymentTestMode === "true";
+    const bookingCard = document.querySelector(".booking-card");
+    const testMode = bookingCard?.dataset.paymentTestMode === "true";
+    const gatewayEnabled = bookingCard?.dataset.paymentGatewayEnabled === "true";
     if (testMode) {
       const label = el("label", "روش پرداخت آزمایشی", "payment-label");
       const select = el("select", "", "payment-mode"); select.id = "payment-mode"; label.htmlFor = "payment-mode";
@@ -130,9 +132,12 @@ function draw() {
       select.value = S.payment_mode || "full"; select.onchange = () => { S.payment_mode = select.value; };
       st.append(label, select);
       st.append(el("p", "این محیط فقط پرداخت را شبیه‌سازی می‌کند؛ هیچ وجهی دریافت یا منتقل نمی‌شود.", "payment-test-note"));
+    } else if (gatewayEnabled) {
+      S.payment_mode = "full";
+      st.append(el("p", "پس از ثبت درخواست، به درگاه امن زرین‌پال هدایت می‌شوید. وضعیت پرداخت فقط پس از تأیید سمت سرور ثبت خواهد شد.", "payment-gateway-note"));
     } else {
       S.payment_mode = "full";
-      st.append(el("p", "درگاه بانکی به این نسخه متصل نیست. ثبت درخواست، پرداخت انجام نمی‌دهد؛ وضعیت مالی تا بررسی رسید خارج از سامانه و تأیید دستی کارکنان در حالت انتظار می‌ماند.", "payment-offline-note"));
+      st.append(el("p", "درگاه بانکی هنوز پیکربندی نشده است. ثبت درخواست، پرداخت انجام نمی‌دهد؛ وضعیت مالی تا بررسی رسید خارج از سامانه و تأیید دستی کارکنان در حالت انتظار می‌ماند.", "payment-offline-note"));
     }
   }
   if (step === 3) {
@@ -172,7 +177,7 @@ function submit() {
     body: JSON.stringify({ slot: S.slot, name: S.name.trim(), phone: tel, visit: S.type, payment_mode: S.payment_mode || "full", privacy_consent: S.privacyConsent === true }) })
     .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
     .then(({ ok, j }) => {
-if (!ok) { msg(j.error === "taken" ? "این ساعت همین حالا رزرو شد؛ ساعت دیگری انتخاب کنید." : j.error === "consent_required" ? "برای ثبت نوبت، پذیرش سیاست حریم خصوصی و شرایط استفاده الزامی است." : "اطلاعات واردشده درست نیست.");
+if (!ok) { msg(j.error === "taken" ? "این ساعت همین حالا رزرو شد؛ ساعت دیگری انتخاب کنید." : j.error === "consent_required" ? "برای ثبت نوبت، پذیرش سیاست حریم خصوصی و شرایط استفاده الزامی است." : j.error === "gateway_unavailable" ? "اتصال به درگاه پرداخت برقرار نشد؛ نوبت ثبت نشد. کمی بعد دوباره تلاش کنید." : "اطلاعات واردشده درست نیست.");
         if (j.error === "taken") { delete S.slot; delete S.time; step = 2; return loadSlots().then(draw); } return; }
       if (!j.checkout_url) {
         msg("نوبت شما ثبت شد. پرداخت آنلاین در این نسخه فعال نیست؛ وضعیت نوبت از صفحه پیگیری قابل مشاهده است.");

@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core import mail
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 
 class PublicExperienceTests(TestCase):
@@ -205,7 +206,7 @@ class PublicExperienceTests(TestCase):
             self.assertIn('id="main-content"', html, path)
 
         patient = user_model.objects.create_user(username="a11y-patient", password="test-only-password")
-        PatientProfile.objects.create(user=patient, phone="09125550001")
+        PatientProfile.objects.create(user=patient, phone="09125550001", phone_verified_at=timezone.now())
         self.client.force_login(patient)
         assert_private_workspace("/patient/")
 

@@ -25,6 +25,7 @@ from .models import Appointment, AuditEvent, Doctor, DoctorSchedule, DoctorTimeO
 from .notifications import enqueue_appointment_sms
 from .ai_assistant import contains_sensitive_input, generate_help_answer
 from .product_models import RefundRecord
+from .launch_payments import GatewayError, request_appointment_payment, verify_payment
 
 
 DIGITS = str.maketrans(
@@ -60,6 +61,7 @@ def index(request):
     return render(request, "booking/index.html", {
         "payment_test_mode": settings.PAYMENT_TEST_MODE,
         "ai_assistant_enabled": settings.AI_ASSISTANT_ENABLED,
+        "payment_gateway_enabled": bool(settings.ZARINPAL_MERCHANT_ID) and not settings.PAYMENT_TEST_MODE,
     })
 
 
@@ -115,8 +117,10 @@ def smart_guide(request):
     elif any(term in question for term in ("پرداخت", "پول", "درگاه", "هزینه", "بیعانه")):
         if settings.PAYMENT_TEST_MODE:
             answer = "این محیط روی حالت پرداخت آزمایشی تنظیم شده است؛ هیچ وجه واقعی دریافت یا منتقل نمی‌شود."
+        elif settings.ZARINPAL_MERCHANT_ID:
+            answer = "پرداخت آنلاین از طریق درگاه زرین‌پال آغاز می‌شود و فقط پس از تأیید سمت سرور، وضعیت پرداخت‌شده ثبت خواهد شد."
         else:
-            answer = "درگاه بانکی واقعی در این نسخه فعال نیست. ثبت درخواست نوبت پرداخت محسوب نمی‌شود؛ پرداخت فقط پس از بررسی رسید خارج از سامانه و تأیید دستی کارکنان ثبت می‌شود."
+            answer = "درگاه بانکی هنوز پیکربندی نشده است. ثبت درخواست نوبت پرداخت محسوب نمی‌شود؛ پرداخت فقط پس از بررسی رسید خارج از سامانه و تأیید دستی کارکنان ثبت می‌شود."
         source = "payment_policy"
     elif any(term in question for term in ("لغو", "تغییر", "جابجا", "عوض", "پیگیری", "وضعیت")):
         answer = "برای پیگیری یا مدیریت نوبت از پیوند خصوصی نمایش‌داده‌شده پس از ثبت درخواست استفاده کنید. پیوند را محرمانه نگه دارید. نوبت پرداخت‌شده برای تغییر یا لغو به هماهنگی با کلینیک نیاز دارد."
@@ -212,6 +216,29 @@ def book_view(request):
         taken = Appointment.objects.filter(slot=slot, cancelled=False).exists()
         return fail("taken" if taken else "invalid")
     checkout_url = reverse("payment_mock", args=[payment.reference]) if settings.PAYMENT_TEST_MODE else None
+    if not settings.PAYMENT_TEST_MODE and settings.ZARINPAL_MERCHANT_ID:
+        payment.provider = "zarinpal"
+        payment.save(update_fields=["provider"])
+        callback_url = request.build_absolute_uri(
+            reverse("payment_zarinpal_callback", args=[payment.reference])
+        )
+        try:
+            checkout_url = request_appointment_payment(payment, callback_url, appointment)
+        except GatewayError:
+            with transaction.atomic():
+                locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
+                locked_appointment = Appointment.objects.select_for_update().get(pk=appointment.pk)
+                if locked_payment.status == "pending":
+                    locked_payment.status = "failed"
+                    locked_payment.save(update_fields=["status"])
+                    locked_appointment.cancelled = True
+                    locked_appointment.save(update_fields=["cancelled"])
+                    AuditEvent.objects.create(
+                        action="payment_failed", appointment=locked_appointment,
+                        payment=locked_payment, details={"reason": "gateway_initialization_failed"},
+                    )
+                    enqueue_appointment_sms(locked_appointment, "cancelled")
+            return JsonResponse({"error": "gateway_unavailable"}, status=503)
     return JsonResponse({
         "ok": True, "id": appointment.id,
         "manage_url": reverse("appointment_manage", args=[appointment.manage_token]),
@@ -269,6 +296,79 @@ def payment_mock_result(request, reference):
     return HttpResponse(status=303, headers={
         "Location": reverse("payment_mock", args=[payment.reference]),
     })
+
+
+@never_cache
+@require_GET
+def payment_zarinpal_callback(request, reference):
+    payment = get_object_or_404(
+        Payment.objects.select_related("appointment"),
+        reference=reference, provider="zarinpal",
+    )
+    authority = request.GET.get("Authority", "").strip()
+    callback_status = request.GET.get("Status", "").strip().upper()
+    if not authority or authority != payment.authority:
+        return JsonResponse({"error": "invalid_authority"}, status=400)
+
+    if callback_status == "OK" and payment.status != "paid":
+        try:
+            verification = verify_payment(payment)
+        except GatewayError:
+            response = render(request, "booking/payment_result.html", {
+                "payment": payment,
+                "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token]),
+                "gateway_message": "ارتباط با درگاه برای تأیید نهایی برقرار نشد؛ وضعیت پرداخت در انتظار بررسی باقی ماند.",
+            }, status=503)
+            response["Cache-Control"] = "private, no-store, no-cache, max-age=0"
+            response["Referrer-Policy"] = "no-referrer"
+            return response
+        with transaction.atomic():
+            locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
+            locked_appointment = Appointment.objects.select_for_update().get(pk=locked_payment.appointment_id)
+            if verification.get("paid") and locked_payment.status != "paid":
+                locked_payment.status = "paid"
+                locked_payment.gateway_code = verification.get("code")
+                locked_payment.gateway_ref = verification.get("ref_id", "")
+                locked_payment.gateway_verified_at = timezone.now()
+                locked_payment.paid_at = timezone.now()
+                locked_payment.save(update_fields=["status", "gateway_code", "gateway_ref", "gateway_verified_at", "paid_at"])
+                AuditEvent.objects.create(
+                    action="payment_paid", appointment=locked_appointment, payment=locked_payment,
+                    details={"provider": "zarinpal", "appointment_cancelled": locked_appointment.cancelled},
+                )
+                if locked_payment.invoice_id:
+                    locked_payment.invoice.refresh_payment_status()
+                enqueue_appointment_sms(locked_appointment, "payment_confirmed")
+            elif not verification.get("paid") and locked_payment.status == "pending":
+                locked_payment.status = "failed"
+                locked_payment.gateway_code = verification.get("code")
+                locked_payment.save(update_fields=["status", "gateway_code"])
+                locked_appointment.cancelled = True
+                locked_appointment.save(update_fields=["cancelled"])
+                AuditEvent.objects.create(action="payment_failed", appointment=locked_appointment, payment=locked_payment)
+                enqueue_appointment_sms(locked_appointment, "cancelled")
+
+    elif callback_status != "OK":
+        with transaction.atomic():
+            locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
+            locked_appointment = Appointment.objects.select_for_update().get(pk=locked_payment.appointment_id)
+            if locked_payment.status == "pending":
+                locked_payment.status = "failed"
+                locked_payment.save(update_fields=["status"])
+                locked_appointment.cancelled = True
+                locked_appointment.save(update_fields=["cancelled"])
+                AuditEvent.objects.create(action="payment_failed", appointment=locked_appointment, payment=locked_payment)
+                enqueue_appointment_sms(locked_appointment, "cancelled")
+
+    payment.refresh_from_db()
+    response = render(request, "booking/payment_result.html", {
+        "payment": payment,
+        "manage_url": reverse("appointment_manage", args=[payment.appointment.manage_token]),
+        "gateway_message": "پرداخت فقط پس از تأیید سمت سرور درگاه ثبت می‌شود.",
+    })
+    response["Cache-Control"] = "private, no-store, no-cache, max-age=0"
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @never_cache

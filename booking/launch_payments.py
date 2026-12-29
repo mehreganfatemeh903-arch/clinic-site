@@ -58,6 +58,33 @@ def request_payment(payment, callback_url, invoice):
     return payment_url
 
 
+def request_appointment_payment(payment, callback_url, appointment):
+    """Create a server-side Zarinpal checkout for an appointment payment."""
+    merchant_id, sandbox, host = _config()
+    metadata = {}
+    if appointment.phone:
+        metadata["mobile"] = appointment.phone
+    payload = {
+        "merchant_id": merchant_id,
+        "amount": payment.amount,
+        "callback_url": callback_url,
+        "description": f"پرداخت نوبت آرامان - {appointment.pk}"[:240],
+        "metadata": metadata,
+    }
+    result = _post_json(host + "/pg/v4/payment/request.json", payload)
+    data = result.get("data") or {}
+    code = data.get("code")
+    authority = data.get("authority")
+    if code != 100 or not authority:
+        errors = result.get("errors") or {}
+        raise GatewayError(str(errors.get("message") or "درگاه درخواست پرداخت را نپذیرفت.")[:300])
+    payment.provider = "zarinpal"
+    payment.authority = str(authority)
+    payment.gateway_code = int(code)
+    payment.save(update_fields=["provider", "authority", "gateway_code"])
+    return f"{host}/pg/StartPay/{authority}" if sandbox else f"https://www.zarinpal.com/pg/StartPay/{authority}"
+
+
 def verify_payment(payment):
     merchant_id, _sandbox, host = _config()
     result = _post_json(host + "/pg/v4/payment/verify.json", {
