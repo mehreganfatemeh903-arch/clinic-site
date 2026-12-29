@@ -18,6 +18,7 @@ cp "$ROOT/.env.production.example" "$ENV_FILE"
 sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/' "$ENV_FILE"
 printf '\nCOMPOSE_PROJECT_NAME=%s\n' "$PROJECT" >> "$ENV_FILE"
 export COMPOSE_PROJECT_NAME="$PROJECT"
+export ENV_FILE_PATH="$ENV_FILE"
 
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" up -d db
 
