@@ -1,9 +1,11 @@
 import json
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from booking.models import Appointment, Doctor, Slot
 from booking.product_models import NotificationOutbox
@@ -14,7 +16,7 @@ class AppointmentEmailNotificationTests(TestCase):
         self.doctor = Doctor.objects.create(name="پزشک ایمیل", specialty="عمومی")
         self.slot = Slot.objects.create(
             doctor=self.doctor,
-            start=__import__("django.utils.timezone", fromlist=["now"]).now() + __import__("datetime").timedelta(days=2),
+            start=timezone.now() + timedelta(days=2),
         )
 
     def book(self, **overrides):
