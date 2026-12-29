@@ -3,6 +3,7 @@ import csv
 import os
 import secrets
 from django.conf import settings
+from django.core.cache import cache
 from django.contrib.auth import get_user_model, login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import check_password, make_password
@@ -17,7 +18,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .models import Appointment, AuditEvent, Doctor, Payment, Slot, validate_public_slot
-from .product_models import PatientProfile, PatientPhoneVerificationCode, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, ClinicService
+from .product_models import PatientProfile, PatientPhoneVerificationCode, ClinicVisit, VisitNote, PatientInvoice, RefundRecord, ClinicService, AppointmentMessage
 from .notifications import enqueue_appointment_sms
 from .product_forms import ContactInquiryForm, PatientRegistrationForm
 from .sms_provider import SmsProviderError, send_verification_code
@@ -750,4 +751,58 @@ def doctor_detail(request, doctor_id):
         "doctor": doctor,
         "available_slots": available_slots,
         "availability_checked_at": now,
+    })
+
+
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def appointment_text_chat(request, appointment_id):
+    """Private text consultation for the verified patient and currently assigned doctor."""
+    appointment = get_object_or_404(
+        Appointment.objects.select_related("slot__doctor", "clinic_visit"),
+        pk=appointment_id, cancelled=False, visit_type="text",
+    )
+    if not Payment.objects.filter(appointment=appointment, status="paid").exists():
+        return HttpResponseForbidden("گفت‌وگوی متنی فقط پس از تأیید پرداخت فعال می‌شود.")
+
+    role = _role(request.user)
+    profile = PatientProfile.objects.filter(user=request.user).first() if role is None else None
+    if profile:
+        if not profile.phone_verified_at or profile.phone != appointment.phone:
+            raise PermissionDenied("شماره احرازشده حساب با نوبت مطابقت ندارد.")
+        participant_role = "patient"
+    elif role == "doctor":
+        doctor = Doctor.objects.filter(user=request.user, is_active=True).first()
+        visit = getattr(appointment, "clinic_visit", None)
+        assigned_doctor_id = visit.referred_to_id if visit and visit.referred_to_id else appointment.slot.doctor_id
+        if not doctor or doctor.pk != assigned_doctor_id:
+            raise PermissionDenied("این نوبت به پزشک دیگری اختصاص دارد.")
+        participant_role = "doctor"
+    else:
+        raise PermissionDenied("فقط بیمار احرازشده و پزشک تخصیص‌یافته به گفت‌وگو دسترسی دارند.")
+
+    if request.method == "POST":
+        body = request.POST.get("body", "").strip()
+        if not body or len(body) > 2000:
+            return HttpResponse("متن پیام باید بین ۱ تا ۲۰۰۰ نویسه باشد.", status=400)
+        key = f"araman-chat:{request.user.pk}:{appointment.pk}"
+        try:
+            if not cache.add(key, 1, timeout=600):
+                count = cache.incr(key)
+                if count > 20:
+                    return HttpResponse("محدودیت ارسال پیام فعال است؛ کمی بعد دوباره تلاش کنید.", status=429)
+            AppointmentMessage.objects.create(appointment=appointment, sender=request.user, body=body)
+            AuditEvent.objects.create(
+                action="chat_message_sent", appointment=appointment,
+                actor_label=request.user.get_username()[:100],
+                details={"role": participant_role, "message_length": len(body)},
+            )
+        except Exception:
+            return HttpResponse("ارسال پیام موقتاً در دسترس نیست؛ دوباره تلاش کنید.", status=503)
+        return redirect("appointment_text_chat", appointment_id=appointment.pk)
+
+    messages = AppointmentMessage.objects.filter(appointment=appointment).select_related("sender")[:200]
+    return render(request, "booking/appointment_text_chat.html", {
+        "appointment": appointment, "messages": messages, "participant_role": participant_role,
     })
