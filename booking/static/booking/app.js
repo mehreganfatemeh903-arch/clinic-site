@@ -183,7 +183,7 @@ function submit() {
   if (!S.privacyConsent) { msg("برای ثبت نوبت، پذیرش سیاست حریم خصوصی و شرایط استفاده الزامی است."); return; }
   const tel = en(S.tel || "").trim();
   const email = (S.email || "").trim().toLowerCase();
-  if (!S.slot || !(S.name || "").trim() || !/^09\\d{9}$/.test(tel)) { msg("نام، موبایل ۱۱ رقمی و ساعت را بررسی کنید."); return; }
+  if (!S.slot || !(S.name || "").trim() || !/^09\d{9}$/.test(tel)) { msg("نام، موبایل ۱۱ رقمی و ساعت را بررسی کنید."); return; }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg("نشانی ایمیل واردشده معتبر نیست."); return; }
   if (S.emailNotifications === true && !email) { msg("برای دریافت اعلان ایمیلی، ابتدا نشانی ایمیل را وارد کنید."); return; }
   $("next").disabled = true;
