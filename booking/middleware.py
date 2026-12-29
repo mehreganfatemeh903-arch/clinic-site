@@ -26,7 +26,7 @@ class RequestSecurityMiddleware:
         patient_register_post = request.method == "POST" and path == "/accounts/patient/register/"
         protected = path in {"/api/book/", "/contact/"} or path.startswith("/appointment/manage/") or (
             path.startswith("/payment/mock/") and path.endswith("/result/")
-        ) or auth_post or guide_post or patient_verify_post
+        ) or auth_post or guide_post or patient_verify_post or patient_register_post
         if protected:
             try:
                 declared_length = int(request.META.get("CONTENT_LENGTH") or 0)
