@@ -102,6 +102,7 @@ if not DEBUG and ZARINPAL_SANDBOX:
 
 KAVENEGAR_API_KEY = os.environ.get("KAVENEGAR_API_KEY", "").strip()
 KAVENEGAR_SENDER = os.environ.get("KAVENEGAR_SENDER", "").strip()
+KAVENEGAR_VERIFY_TEMPLATE = os.environ.get("KAVENEGAR_VERIFY_TEMPLATE", "").strip()
 KAVENEGAR_TIMEOUT = int(os.environ.get("KAVENEGAR_TIMEOUT", "10"))
 if KAVENEGAR_TIMEOUT < 3 or KAVENEGAR_TIMEOUT > 30:
     raise RuntimeError("KAVENEGAR_TIMEOUT must be between 3 and 30 seconds.")
