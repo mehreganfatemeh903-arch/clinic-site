@@ -1,6 +1,6 @@
 """Appointment-scoped, short-lived JWT access to a self-hosted Jitsi Meet room."""
 import uuid
-from datetime import datetime, timedelta, timezone as datetime_timezone
+from datetime import timedelta
 import jwt
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
