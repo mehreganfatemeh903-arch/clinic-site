@@ -18,6 +18,16 @@ class PatientProfile(models.Model):
     birth_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    def save(self, *args, **kwargs):
+        if self.pk:
+            previous_phone = type(self).objects.filter(pk=self.pk).values_list("phone", flat=True).first()
+            if previous_phone is not None and previous_phone != self.phone:
+                self.phone_verified_at = None
+                update_fields = kwargs.get("update_fields")
+                if update_fields is not None:
+                    kwargs["update_fields"] = set(update_fields) | {"phone_verified_at"}
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.get_username()} ({self.phone})"
 
