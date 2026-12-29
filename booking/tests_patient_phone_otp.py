@@ -105,6 +105,32 @@ class PatientPhoneOtpTests(TestCase):
         self.profile.refresh_from_db()
         self.assertIsNone(self.profile.phone_verified_at)
 
+    def test_changing_profile_phone_clears_previous_verification_even_with_update_fields(self):
+        self.profile.phone_verified_at = timezone.now()
+        self.profile.save(update_fields=["phone_verified_at"])
+        self.profile.phone = "09120000001"
+        self.profile.save(update_fields=["phone"])
+        self.profile.refresh_from_db()
+        self.assertIsNone(self.profile.phone_verified_at)
+
+    @override_settings(
+        KAVENEGAR_API_KEY="test-api-key",
+        KAVENEGAR_VERIFY_TEMPLATE="patient-verify",
+    )
+    @patch("booking.product_views.send_verification_code")
+    def test_new_otp_consumes_previous_active_code(self, send_code):
+        self.post_otp({"action": "send_code"}, "198.51.100.18")
+        first = PatientPhoneVerificationCode.objects.get(profile=self.profile)
+        self.post_otp({"action": "send_code"}, "198.51.100.19")
+        first.refresh_from_db()
+        self.assertIsNotNone(first.consumed_at)
+        self.assertEqual(
+            PatientPhoneVerificationCode.objects.filter(
+                profile=self.profile, consumed_at__isnull=True
+            ).count(),
+            1,
+        )
+
     def test_expired_code_cannot_verify_phone(self):
         PatientPhoneVerificationCode.objects.create(
             profile=self.profile,
