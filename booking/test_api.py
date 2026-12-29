@@ -11,6 +11,7 @@ from .models import Appointment, Doctor, Slot
     PAYMENT_TEST_MODE=True,
     PAYMENT_DEPOSIT_AMOUNT=150000,
     PAYMENT_FULL_AMOUNT=500000,
+    JITSI_ENABLED=True,
 )
 class ApiTests(TestCase):
     def setUp(self):
