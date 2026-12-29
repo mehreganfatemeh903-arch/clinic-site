@@ -42,7 +42,7 @@ class AppointmentZarinpalPaymentTests(TestCase):
         self.assertEqual(payment.provider, "zarinpal")
         self.assertEqual(payment.status, "pending")
         start_payment.assert_called_once()
-        self.assertIn("payment_zarinpal_callback", start_payment.call_args.args[1])
+        self.assertIn("/payment/zarinpal/", start_payment.call_args.args[1])
 
     @override_settings(PAYMENT_TEST_MODE=False, ZARINPAL_MERCHANT_ID="merchant-test")
     @patch("booking.views.request_appointment_payment", side_effect=GatewayError("gateway unavailable"))
