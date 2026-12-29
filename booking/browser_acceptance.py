@@ -271,7 +271,10 @@ def run_browser_acceptance(doctor_id, weekday):
                 f"پزشک {selected_doctor_name} انتخاب شده است؛ برای دیدن زمان‌های قابل رزرو، شیوه ویزیت را انتخاب کنید."
             ).wait_for()
             page.get_by_role("button", name="ویزیت حضوری").wait_for()
-            page.get_by_role("button", name="درخواست مشاوره تصویری").wait_for()
+            if settings.JITSI_ENABLED:
+                page.get_by_role("button", name="درخواست مشاوره تصویری").wait_for()
+            else:
+                require(page.get_by_role("button", name="درخواست مشاوره تصویری").count() == 0, "Video booking must stay hidden until Jitsi is configured.")
             page.get_by_role("button", name="درخواست مشاوره متنی").wait_for()
             page.get_by_role("button", name="ویزیت حضوری").click()
             page.locator("#next").click()
