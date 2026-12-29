@@ -54,6 +54,7 @@ class VideoRoomAuthorizationTests(TestCase):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(self.decode(response.context["meeting"]["token"])["context"]["user"]["moderator"])
+        self.assertEqual(response.context["meeting"]["back_url"], "/doctor/")
 
     def test_patient_with_different_phone_is_denied(self):
         self.profile.phone = "09129999999"
