@@ -87,6 +87,7 @@ class PatientPhoneOtpTests(TestCase):
     def test_expired_code_cannot_verify_phone(self):
         PatientPhoneVerificationCode.objects.create(
             profile=self.profile,
+            phone=self.profile.phone,
             code_hash=make_password("123456"),
             expires_at=timezone.now() - timedelta(seconds=1),
         )
