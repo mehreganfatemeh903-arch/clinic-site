@@ -60,6 +60,7 @@ def healthz(request):
 def index(request):
     return render(request, "booking/index.html", {
         "payment_test_mode": settings.PAYMENT_TEST_MODE,
+        "video_enabled": settings.JITSI_ENABLED,
         "ai_assistant_enabled": settings.AI_ASSISTANT_ENABLED,
         "payment_gateway_enabled": bool(settings.ZARINPAL_MERCHANT_ID) and not settings.PAYMENT_TEST_MODE,
     })
