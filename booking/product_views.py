@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model, login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum, Case, When, Value, IntegerField
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse, HttpResponseForbidden
