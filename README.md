@@ -89,7 +89,7 @@ python manage.py setup_clinic_roles
 
 بسته Docker Compose برای اجرای تکرارپذیر با PostgreSQL، Redis، Gunicorn، worker دائمی اعلان و Caddy با TLS خودکار اضافه شده است؛ Docker image با کاربر غیرریشه اجرا می‌شود. migration عمداً خودکار نیست و باید پس از backup و بررسی Staging جداگانه اجرا شود. راهنمای کامل در [راهنمای Docker و تحویل](DEPLOYMENT_DOCKER_FA.md) است. تنظیمات در نبود PostgreSQL، Redis، کلید حداقل ۵۰ کاراکتری، میزبان صریح بدون wildcard، HTTPS/HSTS و SMTP پیکربندی‌شده fail-closed هستند. قبل از استفاده واقعی باید backup/restore، مانیتورینگ، تست بار و ممیزی امنیتی مستقل در محیط مقصد پذیرفته شوند.
 
-جزئیات و گیت‌های پذیرش در [راهنمای پذیرش انتشار](RELEASE_GATE_FA.md)، [راهنمای امنیت](README_SECURITY_FA.md)، [راهنمای استقرار رایگان/محلی](DEPLOYMENT_FREE_FA.md) و [بسته فروش و تحویل به مشتری](SELLER_HANDOFF_FA.md) آمده است.
+جزئیات و گیت‌های پذیرش در [راهنمای پذیرش انتشار](RELEASE_GATE_FA.md)، [راهنمای امنیت](README_SECURITY_FA.md)، [راهنمای استقرار رایگان/محلی](DEPLOYMENT_FREE_FA.md)، [راهنمای Docker و Staging/Production](DEPLOYMENT_DOCKER_FA.md) و [بسته فروش و تحویل به مشتری](SELLER_HANDOFF_FA.md) آمده است.
 
 ## محدوده محصول
 
