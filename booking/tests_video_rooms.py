@@ -127,3 +127,16 @@ class VideoRoomAuthorizationTests(TestCase):
     def test_disabled_integration_fails_closed(self):
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get(self.url).status_code, 503)
+
+    def test_video_room_security_policy_allows_only_configured_jitsi_media(self):
+        self.client.force_login(self.patient)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        csp = response["Content-Security-Policy"]
+        permissions = response["Permissions-Policy"]
+        self.assertIn("frame-src 'self' https://meet.example.test", csp)
+        self.assertIn("script-src 'self' https://meet.example.test", csp)
+        self.assertIn("wss://meet.example.test", csp)
+        self.assertIn('camera=(self "https://meet.example.test")', permissions)
+        self.assertIn('microphone=(self "https://meet.example.test")', permissions)
+        self.assertNotIn("camera=()", permissions)
