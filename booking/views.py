@@ -196,6 +196,8 @@ def book_view(request):
     visit = data.get("visit")
     if visit not in dict(Appointment.VISIT):
         return fail("invalid")
+    if visit == "video" and not settings.JITSI_ENABLED:
+        return JsonResponse({"error": "video_unavailable"}, status=503)
     mode = data.get("payment_mode", "full")
     if mode not in {"deposit", "full"}:
         return fail("invalid")
