@@ -99,6 +99,12 @@ ZARINPAL_MERCHANT_ID = os.environ.get("ZARINPAL_MERCHANT_ID", "").strip()
 ZARINPAL_SANDBOX = env_bool("ZARINPAL_SANDBOX", False)
 if not DEBUG and ZARINPAL_SANDBOX:
     raise RuntimeError("ZARINPAL_SANDBOX must be disabled in production.")
+
+KAVENEGAR_API_KEY = os.environ.get("KAVENEGAR_API_KEY", "").strip()
+KAVENEGAR_SENDER = os.environ.get("KAVENEGAR_SENDER", "").strip()
+KAVENEGAR_TIMEOUT = int(os.environ.get("KAVENEGAR_TIMEOUT", "10"))
+if KAVENEGAR_TIMEOUT < 3 or KAVENEGAR_TIMEOUT > 30:
+    raise RuntimeError("KAVENEGAR_TIMEOUT must be between 3 and 30 seconds.")
 if PAYMENT_DEPOSIT_AMOUNT <= 0 or PAYMENT_FULL_AMOUNT <= 0:
     raise RuntimeError("Payment amounts must be positive integers in Rial.")
 
