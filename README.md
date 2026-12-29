@@ -65,7 +65,7 @@ python manage.py test
 python manage.py runserver
 ```
 
-برای تکمیل محتوای مرکز، مقادیر محیطی `CLINIC_ABOUT_TEXT`، `CLINIC_SERVICES_TEXT`، `CLINIC_CONTACT_TEXT`، `CLINIC_PHONE`، `CLINIC_EMAIL`، `CLINIC_ADDRESS` و `CLINIC_WORKING_HOURS` را فقط با اطلاعات رسمی و تأییدشده تنظیم کنید. صفحات حریم خصوصی و شرایط استفاده پیش‌نویس‌اند و تا بازبینی حقوقی noindex باقی می‌مانند.
+برای تکمیل محتوای مرکز، مقادیر محیطی `CLINIC_ABOUT_TEXT`، `CLINIC_SERVICES_TEXT` و `CLINIC_CONTACT_TEXT` را فقط با متن تأییدشده تنظیم کنید. هدر و فوتر عمومی مشترک‌اند؛ فوتر چهار ستون معرفی مرکز، دسترسی سریع، راهنمای مراجعه‌کنندگان و ارتباط با مرکز دارد. اطلاعات تماس از `CLINIC_PHONE`، `CLINIC_EMAIL`، `CLINIC_ADDRESS` و `CLINIC_WORKING_HOURS` خوانده می‌شوند. پیوند نقشه از `CLINIC_MAP_URL` و شبکه‌های اجتماعی از `CLINIC_SOCIAL_INSTAGRAM`، `CLINIC_SOCIAL_TELEGRAM`، `CLINIC_SOCIAL_WHATSAPP`، `CLINIC_SOCIAL_BALE`، `CLINIC_SOCIAL_SOROUSH` و `CLINIC_SOCIAL_RUBIKA` تنظیم می‌شوند؛ فقط نشانی‌های HTTPS معتبر به لینک فعال تبدیل می‌شوند. توضیح معرفی فوتر با `CLINIC_FOOTER_DESCRIPTION` قابل تنظیم است. همه این مقادیر در `.env.example` خالی هستند تا پیش از دریافت اطلاعات رسمی هیچ شماره، نشانی یا حساب اجتماعی ساختگی منتشر نشود. صفحات حریم خصوصی و شرایط استفاده پیش‌نویس‌اند و تا بازبینی حقوقی noindex باقی می‌مانند.
 
 پس از ساخت نقش‌ها و حساب‌های مجاز، مدیر یا پذیرش از مسیر `/staff/schedule/` برنامه هفتگی و مرخصی پزشکان را مدیریت می‌کند؛ سپس از پنل `/staff/` ظرفیت‌های آینده را می‌سازد. ظرفیت‌های واقع‌شده در مرخصی یا خارج از برنامه فعال، حتی اگر قبلاً تولید شده باشند، در رزرو عمومی نمایش داده نمی‌شوند. فرمان `seed_demo` فقط داده ساختگی تولید می‌کند.
 
