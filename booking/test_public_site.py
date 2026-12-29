@@ -252,3 +252,42 @@ class PublicExperienceTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "پیام شما ثبت شد.")
         self.assertEqual(ContactInquiry.objects.count(), 0)
+
+
+    def test_shared_header_has_one_services_link_and_complete_footer_structure(self):
+        for path in ("/", "/about/", "/services/", "/contact/"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                html = response.content.decode()
+                self.assertIn('class="footer-grid"', html)
+                self.assertIn('aria-label="راهنمای مراجعه‌کنندگان"', html)
+                self.assertIn("شبکه‌های اجتماعی", html)
+                for platform in ("اینستاگرام", "تلگرام", "واتساپ", "بله", "سروش", "روبیکا"):
+                    self.assertIn(platform, html)
+                self.assertIn("پیوند نقشه پس از ثبت نشانی مرکز فعال می‌شود.", html)
+                if path == "/":
+                    self.assertEqual(html.count('<a href="#services">خدمات</a>'), 1)
+                    self.assertNotIn('<a href="/services/">خدمات</a>', html)
+
+    def test_shared_footer_uses_only_validated_https_social_and_map_urls(self):
+        import os
+        from unittest.mock import patch
+        values = {
+            "CLINIC_SOCIAL_INSTAGRAM": "https://instagram.com/araman.example",
+            "CLINIC_SOCIAL_TELEGRAM": "javascript:alert(1)",
+            "CLINIC_SOCIAL_WHATSAPP": "https://wa.me/989120000000",
+            "CLINIC_SOCIAL_BALE": "",
+            "CLINIC_SOCIAL_SOROUSH": "http://soroush.example/clinic",
+            "CLINIC_SOCIAL_RUBIKA": "https://rubika.ir/araman.example",
+            "CLINIC_MAP_URL": "https://maps.google.com/?q=clinic",
+        }
+        with patch.dict(os.environ, values):
+            response = self.client.get("/contact/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="https://instagram.com/araman.example"')
+        self.assertContains(response, 'href="https://wa.me/989120000000"')
+        self.assertContains(response, 'href="https://rubika.ir/araman.example"')
+        self.assertContains(response, 'href="https://maps.google.com/?q=clinic"')
+        self.assertNotContains(response, "javascript:alert(1)")
+        self.assertNotContains(response, "http://soroush.example/clinic")

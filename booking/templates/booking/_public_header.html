@@ -1,0 +1,10 @@
+{% load static %}
+<header class="site-header"><div class="container header-inner">
+<a class="brand" href="/" aria-label="{{ brand.name }}، صفحه اصلی"><span class="brand-mark" aria-hidden="true">{% if brand.logo %}<img src="{% static brand.logo %}" alt="">{% else %}<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M9 36 21.4 10.8c1.1-2.2 4.1-2.2 5.2 0L39 36M16 25.5h16M20.5 35.5c.7-4 2-6 3.5-6s2.8 2 3.5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="24" cy="16" r="2.2" fill="currentColor"/></svg>{% endif %}</span><span class="brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span></a>
+{% if request.path == "/" %}<button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="باز کردن منو" aria-controls="primary-nav" aria-expanded="false"><span></span><span></span></button>{% endif %}
+<nav class="primary-nav" id="primary-nav" aria-label="منوی اصلی">
+{% if request.path == "/" %}<a href="#services">خدمات</a><a href="#doctors">پزشکان</a><a href="#how-it-works">فرایند رزرو</a><a href="#faq">پرسش‌های رایج</a>{% else %}<a href="/services/">خدمات</a><a href="/#doctors">پزشکان</a><a href="/#how-it-works">فرایند رزرو</a><a href="/#faq">پرسش‌های رایج</a>{% endif %}
+<a href="/about/">درباره ما</a><a href="/contact/">تماس</a><a href="/accounts/login/">ورود به حساب</a></nav>
+{% if request.path == "/" %}<button class="theme-toggle" id="theme-toggle" type="button" aria-label="فعال‌سازی حالت تاریک" aria-pressed="false" title="تغییر پوسته"><span class="theme-toggle-icon" aria-hidden="true">◐</span><span class="theme-toggle-label">پوسته</span></button>{% endif %}
+<a class="button button-primary header-cta magnetic" href="{% if request.path == "/" %}#book{% else %}/#book{% endif %}">دریافت نوبت <span aria-hidden="true">↙</span></a>
+</div></header>

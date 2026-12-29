@@ -1,5 +1,6 @@
 import os
 import re
+from urllib.parse import urlsplit
 
 
 _HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -15,6 +16,17 @@ def _luminance(color):
 def _contrast(first, second):
     lighter, darker = sorted((_luminance(first), _luminance(second)), reverse=True)
     return (lighter + 0.05) / (darker + 0.05)
+
+
+def _safe_https_url(value):
+    value = str(value or "").strip()[:500]
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            return ""
+        return value
+    except ValueError:
+        return ""
 
 
 def clinic_branding(request):
@@ -46,11 +58,22 @@ def clinic_branding(request):
     email = os.environ.get("CLINIC_EMAIL", "").strip()[:254]
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         email = ""
+    social_settings = (
+        ("instagram", "اینستاگرام", "CLINIC_SOCIAL_INSTAGRAM"),
+        ("telegram", "تلگرام", "CLINIC_SOCIAL_TELEGRAM"),
+        ("whatsapp", "واتساپ", "CLINIC_SOCIAL_WHATSAPP"),
+        ("bale", "بله", "CLINIC_SOCIAL_BALE"),
+        ("soroush", "سروش", "CLINIC_SOCIAL_SOROUSH"),
+        ("rubika", "روبیکا", "CLINIC_SOCIAL_RUBIKA"),
+    )
+    social_links = [{"key": key, "label": label, "url": _safe_https_url(os.environ.get(env_name, ""))} for key, label, env_name in social_settings]
     clinic = {
-        "phone": phone, "phone_uri": phone_uri,
-        "email": email,
+        "phone": phone, "phone_uri": phone_uri, "email": email,
         "address": os.environ.get("CLINIC_ADDRESS", "").strip()[:300],
         "working_hours": os.environ.get("CLINIC_WORKING_HOURS", "").strip()[:200],
+        "map_url": _safe_https_url(os.environ.get("CLINIC_MAP_URL", "")),
+        "social_links": social_links,
+        "footer_description": os.environ.get("CLINIC_FOOTER_DESCRIPTION", "معرفی خدمات و اطلاعات مرکز بر پایه مشخصات تأییدشده مجموعه نمایش داده می‌شود.").strip()[:500],
     }
     return {
         "clinic": clinic,

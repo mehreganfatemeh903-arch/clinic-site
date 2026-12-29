@@ -10,21 +10,11 @@
   <title>{{ page_title }} | {{ brand.name }}</title>
   <link rel="icon" type="image/svg+xml" href="{% static 'booking/favicon.svg' %}">
   <link rel="stylesheet" href="{% static 'booking/app.css' %}?v=20261225-infopages2">
+  <link rel="stylesheet" href="{% static 'booking/public-shell.css' %}?v=20261229-footer1">
 </head>
 <body class="public-site info-site">
   <a class="skip-link" href="#main-content">پرش به محتوای اصلی</a>
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="/" aria-label="{{ brand.name }}، صفحه اصلی">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M9 36 21.4 10.8c1.1-2.2 4.1-2.2 5.2 0L39 36" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16 25.5h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="24" cy="16" r="2.2" fill="currentColor"/></svg></span>
-        <span class="brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span>
-      </a>
-      <nav class="primary-nav" aria-label="منوی اصلی">
-        <a href="/#services">خدمات</a><a href="/#doctors">پزشکان</a><a href="/about/">درباره مرکز</a><a href="/contact/">تماس</a>
-      </nav>
-      <a class="button button-primary header-cta" href="/#book">دریافت نوبت <span aria-hidden="true">↙</span></a>
-    </div>
-  </header>
+  {% include "booking/_public_header.html" %}
 
   <main id="main-content">
     <section class="info-hero">
@@ -134,8 +124,6 @@
       <div class="container info-cta-inner"><div><span class="eyebrow eyebrow-light">NEXT STEP / گام بعدی</span><h2>برای انتخاب زمان مناسب آماده‌اید؟</h2><p>پزشک و ظرفیت ثبت‌شده را ببینید و درخواست نوبت خود را آغاز کنید.</p></div><a class="button button-accent" href="/#book">شروع نوبت‌دهی <span aria-hidden="true">↙</span></a></div>
     </section>
   </main>
-  <footer class="site-footer">
-    <div class="container"><div class="footer-main"><a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true">+</span><span class="brand-copy"><strong>{{ brand.name }}</strong><small>{{ brand.subtitle }}</small></span></a><p>اطلاعات خدمات، پزشکان و راه‌های ارتباطی بر پایه داده‌های ثبت‌شده و تأییدشده مرکز نمایش داده می‌شوند.</p><a class="footer-top" href="#main-content">بازگشت به بالا ↑</a></div><div class="footer-bottom"><span>© {{ brand.name }}</span><span><a href="/privacy/">حریم خصوصی</a> · <a href="/terms/">شرایط استفاده</a> · <a href="/contact/">تماس</a></span></div></div>
-  </footer>
+  {% include "booking/_public_footer.html" %}
 </body>
 </html>
