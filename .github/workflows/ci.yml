@@ -69,6 +69,8 @@ jobs:
         run: for file in docker/*.sh; do sh -n "$file"; done
       - name: Test backup and non-destructive restore command wiring
         run: sh docker/test-backup-restore.sh
+      - name: Test real PostgreSQL backup and restore
+        run: sh docker/test-backup-restore-integration.sh
       - name: Validate production Compose configuration
         run: ENV_FILE_PATH=.env.production.example docker compose --env-file .env.production.example config --quiet
       - name: Validate staging Compose configuration
